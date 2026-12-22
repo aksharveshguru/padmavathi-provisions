@@ -68,7 +68,6 @@ function setTheme(category) {
   activeCategory = category;
   document.documentElement.setAttribute('data-theme', category);
   const meta = THEME_META[category] || THEME_META['All'];
-  document.getElementById('moodPill').textContent = meta.pill;
   document.getElementById('heroTitle').textContent = meta.title;
   document.getElementById('heroDesc').textContent = meta.desc;
   document.querySelectorAll('.tab').forEach((btn) => {
