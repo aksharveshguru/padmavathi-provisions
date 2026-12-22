@@ -274,4 +274,4 @@ window.addEventListener('scroll', () => {
 });
 
 init();
-[hidden] { display: none !important; }
+
