@@ -129,19 +129,43 @@
         </tr>
       `).join('');
 
-      document.getElementById('ordersBody').innerHTML = orders.length === 0
-        ? '<tr><td colspan="5" style="color:#5A625E;">No orders yet.</td></tr>'
-        : orders.map((o) => `
-          <tr>
-            <td>#${o.id}</td>
-            <td>${o.customer_name}<br><small>${o.phone}</small></td>
-            <td>${o.fulfillment_type}</td>
-            <td>${o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</td>
-            <td><strong>₹${o.total_amount}</strong></td>
-          </tr>
-        `).join('');
-      return true;
-    }
+document.getElementById('ordersBody').innerHTML = orders.length === 0
+  ? '<tr><td colspan="6" style="color:#5A625E;">No orders yet.</td></tr>'
+  : orders.map((o) => {
+    const cleanPhone = String(o.phone).replace(/\D/g, '');
+    const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const billText = [
+      `*Padmavathi Provisions — Bill #${o.id}*`,
+      `Hi ${o.customer_name},`,
+      `Status: *${o.status}*`,
+      `Type: ${o.fulfillment_type}`,
+      '',
+      ...o.items.map((i) => `• ${i.name} (${i.unit || ''}) × ${i.qty} = ₹${i.price * i.qty}`),
+      '',
+      `*Total: ₹${o.total_amount}*`,
+      'Thank you for shopping with us!'
+    ].join('\n');
+    const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(billText)}`;
+
+    return `
+      <tr>
+        <td>#${o.id}</td>
+        <td>${o.customer_name}<br><small>${o.phone}</small></td>
+        <td>${o.fulfillment_type}</td>
+        <td>${o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</td>
+        <td><strong>₹${o.total_amount}</strong></td>
+        <td style="display:flex;flex-direction:column;gap:6px;">
+          <select onchange="updateStatus(${o.id}, this.value)" style="padding:4px 6px;border:1px solid var(--line);font-size:12px;">
+            ${['Pending','Confirmed','Packed','Out for Delivery','Delivered','Cancelled']
+              .map((s) => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+          <a href="${waUrl}" target="_blank" rel="noopener" class="btn-sm" style="text-align:center;text-decoration:none;color:var(--ink);">
+            Send Bill on WhatsApp
+          </a>
+        </td>
+      </tr>
+    `;
+  }).join('');
 
     document.getElementById('addProductForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -175,6 +199,14 @@
         method: 'DELETE',
         headers: { 'x-admin-password': adminPassword }
       });
+      loadDashboard();
+    };
+    window.updateStatus = async (id, status) => {
+      await fetch(`/api/admin/orders/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+        body: JSON.stringify({ status })
+    });
       loadDashboard();
     };
   </script>
