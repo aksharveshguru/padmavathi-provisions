@@ -226,7 +226,6 @@ document.getElementById('checkoutForm').addEventListener('submit', async (e) => 
 
     // Clear cart
     cart = {};
-    saveCart();
     updateCartUI();
 
     // Hide the form and show ONLY the confirmation
