@@ -101,17 +101,45 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
     }
   );
 });
-
-// Admin: Update product price or stock status
-app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
-  const { price, in_stock } = req.body;
+// Admin: Update order status (Pending -> Confirmed -> Packed -> Out for Delivery -> Delivered)
+app.put('/api/admin/orders/:id/status', requireAdmin, (req, res) => {
+  const allowed = ['Pending', 'Confirmed', 'Packed', 'Out for Delivery', 'Delivered', 'Cancelled'];
+  const { status } = req.body;
+  if (!allowed.includes(status)) {
+    return res.status(400).json({ error: 'Invalid status' });
+  }
   db.run(
-    'UPDATE products SET price = ?, in_stock = ? WHERE id = ?',
-    [Number(price), in_stock ? 1 : 0, Number(req.params.id)],
+    'UPDATE orders SET status = ? WHERE id = ?',
+    [status, Number(req.params.id)],
     function (err) {
-      if (err) return res.status(500).json({ error: 'Failed to update product' });
-      if (this.changes === 0) return res.status(404).json({ error: 'Product not found' });
-      res.json({ updated: true });
+      if (err) return res.status(500).json({ error: 'Failed to update status' });
+      if (this.changes === 0) return res.status(404).json({ error: 'Order not found' });
+      res.json({ updated: true, status });
+    }
+  );
+});
+
+// Public: Customer Track Order by Order ID + Phone Number
+app.get('/api/orders/track', (req, res) => {
+  const { id, phone } = req.query;
+  if (!id || !phone) {
+    return res.status(400).json({ error: 'Order ID and phone number are required.' });
+  }
+  db.get(
+    'SELECT id, customer_name, fulfillment_type, items_json, total_amount, status, created_at FROM orders WHERE id = ? AND phone = ?',
+    [Number(id), String(phone).trim()],
+    (err, row) => {
+      if (err) return res.status(500).json({ error: 'Database error' });
+      if (!row) return res.status(404).json({ error: 'No matching order found. Check your Order ID and phone number.' });
+      res.json({
+        id: row.id,
+        customer_name: row.customer_name,
+        fulfillment_type: row.fulfillment_type,
+        items: JSON.parse(row.items_json || '[]'),
+        total_amount: row.total_amount,
+        status: row.status,
+        created_at: row.created_at
+      });
     }
   );
 });
