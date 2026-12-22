@@ -222,36 +222,41 @@ document.getElementById('checkoutForm').addEventListener('submit', async (e) => 
       body: JSON.stringify(payload)
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Order failed');
+    if (!res.ok) throw new Error(data.error || 'Could not place order');
 
-    const lines = [
-      `*New Order #${data.orderId} — Padmavathi Provisions*`,
+    // Clear cart
+    cart = {};
+    saveCart();
+    updateCartUI();
+
+    // Hide the form and show ONLY the confirmation
+    document.getElementById('checkoutForm').hidden = true;
+    const confirmBox = document.getElementById('orderConfirmation');
+    confirmBox.hidden = false;
+
+    const orderId = data.id || data.order_id || '';
+    const orderLines = items.map((i) => `• ${i.name} (${i.unit}) × ${i.qty} = ₹${i.price * i.qty}`).join('\n');
+    const total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+    const waText = [
+      `*Padmavathi Provisions — Order #${orderId}*`,
       `Name: ${payload.customer_name}`,
       `Phone: ${payload.phone}`,
       `Type: ${payload.fulfillment_type}`,
-      payload.address ? `Address: ${payload.address}` : '',
+      payload.fulfillment_type === 'delivery' ? `Address: ${payload.address}` : '',
       '',
-      ...items.map((i) => `• ${i.name} (${i.unit}) × ${i.qty} = ₹${i.price * i.qty}`),
+      orderLines,
       '',
-      `*Total: ₹${data.totalAmount}*`
+      `*Total: ₹${total}*`
     ].filter(Boolean).join('\n');
 
-    const waUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(lines)}`;
-
-    cart = {};
-    renderProducts();
-    updateCartUI();
-
-    document.getElementById('checkoutForm').hidden = true;
-    const conf = document.getElementById('orderConfirmation');
-    conf.hidden = false;
-    conf.innerHTML = `
-      <h3>Order #${data.orderId} Saved</h3>
-      <p style="font-size:13px;color:#5A625E;">Tap below to send your order summary to the store on WhatsApp.</p>
-      <a href="${waUrl}" target="_blank" rel="noopener" class="primary-btn">Send on WhatsApp</a>
-    `;
+    const waBtn = confirmBox.querySelector('a, button');
+    if (waBtn && waBtn.tagName === 'A') {
+      waBtn.href = `https://wa.me/${data.whatsapp_number || ''}?text=${encodeURIComponent(waText)}`;
+    }
+    const heading = confirmBox.querySelector('h3');
+    if (heading && orderId) heading.textContent = `Order #${orderId} Saved`;
   } catch (err) {
-    alert(err.message);
+    alert(err.message || 'Something went wrong. Please try again.');
   } finally {
     submitBtn.disabled = false;
   }
