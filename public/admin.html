@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Owner Portal — Padmavathi Provisions</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .admin-wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+    .panel { background: var(--surface); border: 1px solid var(--line); padding: 20px; margin-bottom: 24px; }
+    .panel h2 { font-family: 'Instrument Serif', serif; font-size: 28px; font-weight: 400; margin-bottom: 14px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .form-grid input, .form-grid select { padding: 9px 10px; border: 1px solid var(--line); font-size: 13px; background: var(--bg); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; }
+    .btn-sm.danger { color: #9b2c2c; border-color: #e6c6c6; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark">P</span>
+        <div>
+          <span class="brand-name">Owner Portal</span>
+          <span class="brand-sub">Padmavathi Provisions</span>
+        </div>
+      </a>
+      <a href="/" class="nav-link">&larr; Back to Store</a>
+    </div>
+  </header>
+
+  <main class="admin-wrap">
+    <div class="panel" id="loginPanel">
+      <h2>Sign In</h2>
+      <form id="loginForm" style="display:flex;gap:10px;max-width:360px;">
+        <input type="password" id="adminPass" placeholder="Enter ADMIN_PASSWORD from .env" required style="flex:1;padding:10px;border:1px solid var(--line);" />
+        <button type="submit" class="primary-btn">Unlock</button>
+      </form>
+      <p id="loginError" style="color:#9b2c2c;font-size:12px;margin-top:8px;"></p>
+    </div>
+
+    <div id="dashboard" hidden>
+      <div class="panel">
+        <h2>Add Product</h2>
+        <form id="addProductForm" class="form-grid">
+          <select id="newCat" required>
+            <option>Fresh Produce</option>
+            <option>Dry Fruits &amp; Spices</option>
+            <option>Bakery &amp; Snacks</option>
+            <option>Dairy &amp; Beverages</option>
+            <option>Pantry Staples</option>
+          </select>
+          <input type="text" id="newName" placeholder="Product name" required />
+          <input type="text" id="newUnit" placeholder="Unit (e.g., 500g)" required />
+          <input type="number" id="newPrice" placeholder="Price (₹)" min="1" required />
+          <input type="text" id="newDesc" placeholder="Short description" />
+          <button type="submit" class="primary-btn">Add Item</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h2>Inventory</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Category</th><th>Name</th><th>Unit</th><th>Price</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="inventoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Incoming Orders</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Customer</th><th>Type</th><th>Items</th><th>Total</th></tr>
+            </thead>
+            <tbody id="ordersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let adminPassword = '';
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      adminPassword = document.getElementById('adminPass').value;
+      const ok = await loadDashboard();
+      if (ok) {
+        document.getElementById('loginPanel').hidden = true;
+        document.getElementById('dashboard').hidden = false;
+      } else {
+        document.getElementById('loginError').textContent = 'Invalid password. Check ADMIN_PASSWORD in .env.';
+      }
+    });
+
+    async function loadDashboard() {
+      const [prodRes, ordRes] = await Promise.all([
+        fetch('/api/products'),
+        fetch('/api/admin/orders', { headers: { 'x-admin-password': adminPassword } })
+      ]);
+      if (ordRes.status === 401) return false;
+
+      const products = await prodRes.json();
+      const orders = await ordRes.json();
+
+      document.getElementById('inventoryBody').innerHTML = products.map((p) => `
+        <tr>
+          <td>${p.category}</td>
+          <td><strong>${p.name}</strong></td>
+          <td>${p.unit}</td>
+          <td>₹${p.price}</td>
+          <td>${p.in_stock ? 'In Stock' : 'Out of Stock'}</td>
+          <td>
+            <button class="btn-sm" onclick="toggleStock(${p.id}, ${p.price}, ${p.in_stock ? 0 : 1})">
+              Mark ${p.in_stock ? 'Out' : 'In'}
+            </button>
+            <button class="btn-sm danger" onclick="deleteProduct(${p.id})">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('ordersBody').innerHTML = orders.length === 0
+        ? '<tr><td colspan="5" style="color:#5A625E;">No orders yet.</td></tr>'
+        : orders.map((o) => `
+          <tr>
+            <td>#${o.id}</td>
+            <td>${o.customer_name}<br><small>${o.phone}</small></td>
+            <td>${o.fulfillment_type}</td>
+            <td>${o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</td>
+            <td><strong>₹${o.total_amount}</strong></td>
+          </tr>
+        `).join('');
+      return true;
+    }
+
+    document.getElementById('addProductForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await fetch('/api/admin/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+        body: JSON.stringify({
+          category: document.getElementById('newCat').value,
+          name: document.getElementById('newName').value,
+          unit: document.getElementById('newUnit').value,
+          price: Number(document.getElementById('newPrice').value),
+          description: document.getElementById('newDesc').value
+        })
+      });
+      e.target.reset();
+      loadDashboard();
+    });
+
+    window.toggleStock = async (id, price, in_stock) => {
+      await fetch(`/api/admin/products/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+        body: JSON.stringify({ price, in_stock })
+      });
+      loadDashboard();
+    };
+
+    window.deleteProduct = async (id) => {
+      if (!confirm('Delete this product?')) return;
+      await fetch(`/api/admin/products/${id}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-password': adminPassword }
+      });
+      loadDashboard();
+    };
+  </script>
+</body>
+</html>
