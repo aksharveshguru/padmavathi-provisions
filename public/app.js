@@ -50,19 +50,132 @@ let allProducts = [];
 let activeCategory = 'All';
 let cart = {};
 let whatsappNumber = '919876543210';
+let prevTotal = 0;
+let authMode = 'login';
+let currentUser = null;
 
+const shelfViewport = document.getElementById('shelfViewport');
 const productGrid = document.getElementById('productGrid');
+const shelfThumb = document.getElementById('shelfThumb');
 const itemCountText = document.getElementById('itemCountText');
 const searchInput = document.getElementById('searchInput');
 const cartCountEl = document.getElementById('cartCount');
 const cartItemsEl = document.getElementById('cartItems');
 const cartTotalEl = document.getElementById('cartTotal');
+const deliveryMeterEl = document.getElementById('deliveryMeter');
 const deliveryNoteEl = document.getElementById('deliveryNote');
 const deliveryFillEl = document.getElementById('deliveryFill');
 const openCheckoutBtn = document.getElementById('openCheckoutBtn');
 
+/* ========================
+   1. 3D VAULT SPLASH & AUTH
+   ======================== */
+function runVaultSplash() {
+  const overlay = document.getElementById('vaultOverlay');
+  const loader = document.getElementById('vaultLoader');
+  const loginStage = document.getElementById('loginStage');
+  const pctEl = document.getElementById('vaultPct');
+  const fillEl = document.getElementById('vaultBarFill');
+
+  const saved = localStorage.getItem('pp_user');
+  if (saved) {
+    try { currentUser = JSON.parse(saved); applyUser(); } catch (_) {}
+  }
+
+  let pct = 0;
+  const timer = setInterval(() => {
+    pct = Math.min(100, pct + Math.floor(Math.random() * 14 + 8));
+    pctEl.textContent = `${pct}%`;
+    fillEl.style.width = `${pct}%`;
+    if (pct >= 100) {
+      clearInterval(timer);
+      loader.classList.add('fade-out');
+      setTimeout(() => {
+        if (currentUser) {
+          openVaultDoors(overlay);
+        } else {
+          loginStage.hidden = false;
+        }
+      }, 320);
+    }
+  }, 90);
+}
+
+function openVaultDoors(overlay) {
+  overlay.classList.add('doors-open');
+  setTimeout(() => overlay.classList.add('hidden'), 850);
+}
+
+function applyUser() {
+  if (!currentUser) return;
+  const greet = document.getElementById('userGreeting');
+  greet.textContent = `Hi, ${currentUser.name.split(' ')[0]}`;
+  greet.hidden = false;
+  document.getElementById('custName').value = currentUser.name;
+  document.getElementById('custPhone').value = currentUser.phone;
+}
+
+// 3D Tilt on Login Card
+const loginCard = document.getElementById('loginCard');
+loginCard.addEventListener('mousemove', (e) => {
+  const r = loginCard.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width - 0.5;
+  const y = (e.clientY - r.top) / r.height - 0.5;
+  loginCard.style.transform = `rotateY(${x * 12}deg) rotateX(${-y * 12}deg)`;
+});
+loginCard.addEventListener('mouseleave', () => {
+  loginCard.style.transform = 'rotateY(0deg) rotateX(0deg)';
+});
+
+document.querySelectorAll('.auth-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    authMode = btn.dataset.mode;
+    document.querySelectorAll('.auth-tab').forEach((b) => b.classList.toggle('active', b === btn));
+    document.getElementById('authNameWrap').hidden = authMode === 'login';
+    document.getElementById('authSubmitBtn').textContent = authMode === 'login' ? 'Sign In' : 'Create Account';
+    document.getElementById('authError').textContent = '';
+  });
+});
+
+document.getElementById('authForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('authError');
+  errEl.textContent = '';
+  const body = {
+    phone: document.getElementById('authPhone').value.trim(),
+    password: document.getElementById('authPassword').value
+  };
+  if (authMode === 'register') body.name = document.getElementById('authName').value.trim();
+
+  try {
+    const res = await fetch(authMode === 'login' ? '/api/auth/login' : '/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Authentication failed');
+    currentUser = data.user;
+    localStorage.setItem('pp_user', JSON.stringify(currentUser));
+    applyUser();
+    document.getElementById('loginStage').hidden = true;
+    openVaultDoors(document.getElementById('vaultOverlay'));
+  } catch (err) {
+    errEl.textContent = err.message;
+  }
+});
+
+document.getElementById('guestBtn').addEventListener('click', () => {
+  document.getElementById('loginStage').hidden = true;
+  openVaultDoors(document.getElementById('vaultOverlay'));
+});
+
+/* ========================
+   2. CATALOG & S-WAVE SHELF
+   ======================== */
 async function init() {
   document.getElementById('year').textContent = new Date().getFullYear();
+  runVaultSplash();
   try {
     const [prodRes, cfgRes] = await Promise.all([
       fetch('/api/products'),
@@ -89,6 +202,7 @@ function setTheme(category) {
   document.querySelectorAll('.tab').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.category === category);
   });
+  shelfViewport.scrollLeft = 0;
   renderProducts();
 }
 
@@ -109,20 +223,20 @@ function renderProducts() {
   productGrid.innerHTML = filtered.map((p) => {
     const qty = cart[p.id] || 0;
     const outOfStock = !p.in_stock;
-    let actionHtml = `<button class="add-btn" onclick="changeQty(${p.id}, 1)">Add</button>`;
+    let actionHtml = `<button class="add-btn" onclick="event.stopPropagation(); changeQty(${p.id}, 1, this)">+ Add</button>`;
     if (outOfStock) {
       actionHtml = `<button class="add-btn" disabled>Out of Stock</button>`;
     } else if (qty > 0) {
       actionHtml = `
-        <div class="stepper">
-          <button onclick="changeQty(${p.id}, -1)">−</button>
+        <div class="stepper" onclick="event.stopPropagation()">
+          <button onclick="changeQty(${p.id}, -1, this)">−</button>
           <span>${qty}</span>
-          <button onclick="changeQty(${p.id}, 1)">+</button>
+          <button onclick="changeQty(${p.id}, 1, this)">+</button>
         </div>`;
     }
 
     return `
-      <article class="product-card">
+      <article class="product-card" data-id="${p.id}" onclick="centerDrawer(this)">
         <div>
           <div class="card-cat">${p.category}</div>
           <h3 class="card-name">${p.name}</h3>
@@ -138,12 +252,134 @@ function renderProducts() {
       </article>
     `;
   }).join('');
+
+  requestAnimationFrame(updateSWave);
 }
 
-window.changeQty = function (id, delta) {
+function updateSWave() {
+  const vpRect = shelfViewport.getBoundingClientRect();
+  const centerX = vpRect.left + vpRect.width / 2;
+  const cards = productGrid.querySelectorAll('.product-card');
+  let closest = null;
+  let minDist = Infinity;
+
+  cards.forEach((card) => {
+    const r = card.getBoundingClientRect();
+    const cardCenter = r.left + r.width / 2;
+    const dist = (cardCenter - centerX) / (vpRect.width * 0.5);
+    const abs = Math.abs(dist);
+    const waveY = Math.sin(dist * Math.PI * 0.65) * 34;
+    const rotY = Math.max(-22, Math.min(22, -dist * 18));
+    const popZ = Math.max(0, 1 - abs) * 70;
+    const scale = 0.92 + Math.max(0, 1 - abs) * 0.14;
+
+    card.style.transform = `translateY(${waveY.toFixed(1)}px) translateZ(${popZ.toFixed(1)}px) rotateY(${rotY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+    card.style.opacity = Math.max(0.45, 1 - abs * 0.45).toFixed(2);
+    if (abs < minDist) { minDist = abs; closest = card; }
+  });
+
+  cards.forEach((c) => c.classList.toggle('active-drawer', c === closest));
+  const maxScroll = Math.max(1, shelfViewport.scrollWidth - shelfViewport.clientWidth);
+  const pct = (shelfViewport.scrollLeft / maxScroll) * 86;
+  shelfThumb.style.left = `${pct}%`;
+}
+
+window.centerDrawer = function (card) {
+  const targetLeft = card.offsetLeft - (shelfViewport.clientWidth / 2) + (card.offsetWidth / 2);
+  shelfViewport.scrollTo({ left: targetLeft, behavior: 'smooth' });
+};
+
+shelfViewport.addEventListener('scroll', () => requestAnimationFrame(updateSWave));
+shelfViewport.addEventListener('wheel', (e) => {
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+    e.preventDefault();
+    shelfViewport.scrollLeft += e.deltaY;
+  }
+}, { passive: false });
+
+document.getElementById('shelfPrevBtn').addEventListener('click', () => {
+  shelfViewport.scrollBy({ left: -290, behavior: 'smooth' });
+});
+document.getElementById('shelfNextBtn').addEventListener('click', () => {
+  shelfViewport.scrollBy({ left: 290, behavior: 'smooth' });
+});
+
+/* ========================
+   3. CART + PARABOLA + BLAST
+   ======================== */
+function flyToCart(originEl) {
+  if (!originEl) return;
+  const start = originEl.getBoundingClientRect();
+  const target = document.getElementById('openCartBtn').getBoundingClientRect();
+  const dot = document.createElement('div');
+  dot.className = 'fly-dot';
+  dot.textContent = '+1';
+  dot.style.left = `${start.left}px`;
+  dot.style.top = `${start.top}px`;
+  document.body.appendChild(dot);
+
+  const dx = target.left + target.width / 2 - start.left;
+  const dy = target.top + target.height / 2 - start.top;
+  const anim = dot.animate([
+    { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+    { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 90}px) scale(1.15)`, opacity: 0.95 },
+    { transform: `translate(${dx}px, ${dy}px) scale(0.4)`, opacity: 0.2 }
+  ], { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  anim.onfinish = () => {
+    dot.remove();
+    const btn = document.getElementById('openCartBtn');
+    btn.classList.add('bump');
+    setTimeout(() => btn.classList.remove('bump'), 220);
+  };
+}
+
+function triggerDeliveryBlast() {
+  const canvas = document.getElementById('blastCanvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const colors = ['#1B3B2B', '#B8924A', '#F7F3EB', '#2F6F4E', '#D9B66C'];
+  const parts = Array.from({ length: 90 }, () => ({
+    x: canvas.width * 0.85,
+    y: canvas.height * 0.12,
+    vx: (Math.random() - 0.65) * 14,
+    vy: Math.random() * -8 - 2,
+    size: Math.random() * 7 + 4,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    rot: Math.random() * Math.PI,
+    life: 1
+  }));
+
+  function frame() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+    parts.forEach((p) => {
+      if (p.life <= 0) return;
+      alive = true;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.32;
+      p.rot += 0.14;
+      p.life -= 0.014;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+      ctx.restore();
+    });
+    if (alive) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  requestAnimationFrame(frame);
+}
+
+window.changeQty = function (id, delta, originEl) {
   const next = (cart[id] || 0) + delta;
   if (next <= 0) delete cart[id];
   else cart[id] = next;
+  if (delta > 0) flyToCart(originEl);
   renderProducts();
   updateCartUI();
 };
@@ -157,14 +393,18 @@ function updateCartUI() {
   const count = entries.reduce((sum, i) => sum + i.qty, 0);
   const total = entries.reduce((sum, i) => sum + i.price * i.qty, 0);
 
+  if (prevTotal < 499 && total >= 499) triggerDeliveryBlast();
+  prevTotal = total;
+
   cartCountEl.textContent = count;
   cartTotalEl.textContent = `₹${total}`;
   openCheckoutBtn.disabled = count === 0;
 
   const pct = Math.min(100, Math.round((total / 499) * 100));
   deliveryFillEl.style.width = `${pct}%`;
+  deliveryMeterEl.classList.toggle('unlocked', total >= 499);
   deliveryNoteEl.textContent = total >= 499
-    ? 'Free local delivery unlocked'
+    ? 'Free local delivery unlocked!'
     : `Add ₹${499 - total} more for free local delivery`;
 
   if (entries.length === 0) {
@@ -187,7 +427,81 @@ function updateCartUI() {
   `).join('');
 }
 
-// Drawer & Modal Controls
+/* ========================
+   4. SNAP-TO-CART SCANNER
+   ======================== */
+const scanModal = document.getElementById('scanModal');
+const scanResultsEl = document.getElementById('scanResults');
+const scanFooter = document.getElementById('scanFooter');
+
+document.getElementById('openScanBtn').addEventListener('click', () => scanModal.classList.add('open'));
+document.getElementById('closeScanBtn').addEventListener('click', () => scanModal.classList.remove('open'));
+document.getElementById('scanFileInput').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  document.getElementById('scanFileName').textContent = f ? `Selected: ${f.name}` : 'Camera or gallery image (optional demo)';
+});
+document.getElementById('fillDemoListBtn').addEventListener('click', () => {
+  document.getElementById('scanLinesInput').value = 'mysore sandal soap 2\nsunflower oil 1\ntoor dal 1\ncolgate 1';
+});
+
+document.getElementById('matchListBtn').addEventListener('click', async () => {
+  const lines = document.getElementById('scanLinesInput').value
+    .split('\n').map((s) => s.trim()).filter(Boolean);
+  if (lines.length === 0) return;
+
+  scanResultsEl.innerHTML = '<p style="font-size:12px;color:#5A625E;">Matching against store catalog...</p>';
+  try {
+    const res = await fetch('/api/scan-list', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lines })
+    });
+    const data = await res.json();
+    const rows = data.results || [];
+    if (rows.length === 0) { scanFooter.hidden = true; return; }
+
+    scanResultsEl.innerHTML = rows.map((r, idx) => {
+      if (!r.options || r.options.length === 0) {
+        return `<div class="scan-row"><span>—</span><div><strong>${r.raw}</strong><br><small>No close match found</small></div><span></span></div>`;
+      }
+      const opts = r.options.map((o) => `<option value="${o.id}">${o.name} (${o.unit}) — ₹${o.price}</option>`).join('');
+      return `
+        <div class="scan-row">
+          <input type="checkbox" class="scan-check" data-idx="${idx}" checked />
+          <div>
+            <strong>${r.raw}</strong>
+            <select class="scan-select" data-idx="${idx}">${opts}</select>
+          </div>
+          <input type="number" class="scan-qty" data-idx="${idx}" min="1" value="${r.qty}" />
+        </div>
+      `;
+    }).join('');
+    scanFooter.hidden = false;
+  } catch (err) {
+    scanResultsEl.innerHTML = '<p style="font-size:12px;color:#9b2c2c;">Could not match list right now.</p>';
+  }
+});
+
+document.getElementById('addAllScannedBtn').addEventListener('click', () => {
+  document.querySelectorAll('.scan-check:checked').forEach((chk) => {
+    const idx = chk.dataset.idx;
+    const sel = document.querySelector(`.scan-select[data-idx="${idx}"]`);
+    const qtyEl = document.querySelector(`.scan-qty[data-idx="${idx}"]`);
+    if (sel) {
+      const id = Number(sel.value);
+      const qty = Math.max(1, Number(qtyEl.value) || 1);
+      cart[id] = (cart[id] || 0) + qty;
+    }
+  });
+  scanModal.classList.remove('open');
+  renderProducts();
+  updateCartUI();
+  toggleCart(true);
+});
+
+/* ========================
+   5. DRAWER & CHECKOUT
+   ======================== */
 const cartDrawer = document.getElementById('cartDrawer');
 const cartBackdrop = document.getElementById('cartBackdrop');
 const checkoutModal = document.getElementById('checkoutModal');
@@ -206,9 +520,7 @@ openCheckoutBtn.addEventListener('click', () => {
   document.getElementById('orderConfirmation').hidden = true;
   checkoutModal.classList.add('open');
 });
-document.getElementById('closeCheckoutBtn').addEventListener('click', () => {
-  checkoutModal.classList.remove('open');
-});
+document.getElementById('closeCheckoutBtn').addEventListener('click', () => checkoutModal.classList.remove('open'));
 document.getElementById('fulfillmentType').addEventListener('change', (e) => {
   document.getElementById('addressWrap').style.display = e.target.value === 'Delivery' ? 'flex' : 'none';
 });
@@ -262,6 +574,7 @@ document.getElementById('checkoutForm').addEventListener('submit', async (e) => 
     const conf = document.getElementById('orderConfirmation');
     conf.hidden = false;
     conf.innerHTML = `
+      <div class="wax-stamp">CONFIRMED</div>
       <h3>Order #${data.orderId} Saved</h3>
       <p style="font-size:13px;color:#5A625E;">Tap below to send your order summary to the store on WhatsApp.</p>
       <a href="${waUrl}" target="_blank" rel="noopener" class="primary-btn">Send on WhatsApp</a>
