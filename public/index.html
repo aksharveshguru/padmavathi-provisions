@@ -11,6 +11,54 @@
 </head>
 <body>
   <div class="scroll-progress" id="scrollProgress"></div>
+  <canvas id="blastCanvas" class="blast-canvas" aria-hidden="true"></canvas>
+
+  <!-- 3D Apothecary Vault Splash + Tilt Login Overlay -->
+  <div class="vault-overlay" id="vaultOverlay">
+    <div class="vault-door vault-left"></div>
+    <div class="vault-door vault-right"></div>
+
+    <div class="vault-center" id="vaultLoader">
+      <div class="brass-ring">
+        <div class="brass-ring-inner">P</div>
+      </div>
+      <p class="vault-label">Padmavathi Provisions</p>
+      <div class="vault-pct" id="vaultPct">0%</div>
+      <div class="vault-bar"><div class="vault-bar-fill" id="vaultBarFill"></div></div>
+    </div>
+
+    <div class="login-stage" id="loginStage" hidden>
+      <div class="login-card" id="loginCard">
+        <div class="login-sheen"></div>
+        <div class="login-head">
+          <span class="brand-mark">P</span>
+          <h2>Padmavathi Provisions</h2>
+          <p>Sign in for faster checkout &amp; saved monthly lists.</p>
+        </div>
+        <div class="auth-switch">
+          <button type="button" class="auth-tab active" data-mode="login">Sign In</button>
+          <button type="button" class="auth-tab" data-mode="register">Create Account</button>
+        </div>
+        <form id="authForm" class="auth-form">
+          <label id="authNameWrap" hidden>
+            Full Name
+            <input type="text" id="authName" placeholder="e.g., Arjun Rao" />
+          </label>
+          <label>
+            Phone Number
+            <input type="tel" id="authPhone" required placeholder="10-digit mobile number" />
+          </label>
+          <label>
+            Password
+            <input type="password" id="authPassword" required placeholder="Enter password" />
+          </label>
+          <p class="auth-error" id="authError"></p>
+          <button type="submit" class="primary-btn full" id="authSubmitBtn">Sign In</button>
+        </form>
+        <button type="button" class="ghost-link" id="guestBtn">Continue as Guest &rarr;</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Top Header -->
   <header class="site-header">
@@ -24,6 +72,8 @@
       </a>
 
       <div class="header-actions">
+        <span class="user-greeting" id="userGreeting" hidden></span>
+        <button class="scan-btn" id="openScanBtn" type="button">Scan List</button>
         <button class="cart-btn" id="openCartBtn" aria-label="Open Cart">
           <span>Cart</span>
           <span class="cart-badge" id="cartCount">0</span>
@@ -75,12 +125,20 @@
     </div>
   </nav>
 
-  <!-- Product Grid -->
+  <!-- Curved S-Wave Pull-Out Pantry Shelf -->
   <main class="catalog">
     <div class="catalog-meta">
       <span id="itemCountText">Loading items...</span>
+      <span class="shelf-hint">Scroll or drag the curved shelf · Click any drawer to pull it forward</span>
     </div>
-    <div class="product-grid" id="productGrid"></div>
+    <div class="shelf-viewport" id="shelfViewport">
+      <div class="shelf-rail" id="productGrid"></div>
+    </div>
+    <div class="shelf-controls">
+      <button type="button" class="nav-arrow" id="shelfPrevBtn" aria-label="Previous drawer">&larr;</button>
+      <div class="shelf-track"><div class="shelf-thumb" id="shelfThumb"></div></div>
+      <button type="button" class="nav-arrow" id="shelfNextBtn" aria-label="Next drawer">&rarr;</button>
+    </div>
   </main>
 
   <!-- Slide-over Cart Drawer -->
@@ -91,7 +149,7 @@
       <button class="icon-btn" id="closeCartBtn" aria-label="Close Cart">&times;</button>
     </div>
 
-    <div class="delivery-meter">
+    <div class="delivery-meter" id="deliveryMeter">
       <p id="deliveryNote">Add ₹499 for free local delivery</p>
       <div class="meter-track">
         <div class="meter-fill" id="deliveryFill"></div>
@@ -108,6 +166,37 @@
       <button class="primary-btn full" id="openCheckoutBtn" disabled>Proceed to Order</button>
     </div>
   </aside>
+
+  <!-- Snap-to-Cart Monthly List Scanner Modal -->
+  <div class="modal-backdrop" id="scanModal">
+    <div class="modal-card modal-wide">
+      <div class="drawer-header">
+        <h2>Snap-to-Cart List Scanner</h2>
+        <button class="icon-btn" id="closeScanBtn" aria-label="Close">&times;</button>
+      </div>
+      <div class="scan-body">
+        <div class="scan-upload-row">
+          <label class="upload-box">
+            <input type="file" id="scanFileInput" accept="image/*" capture="environment" hidden />
+            <strong>Upload / Snap Photo of List</strong>
+            <span id="scanFileName">Camera or gallery image (optional demo)</span>
+          </label>
+        </div>
+        <label class="scan-textarea-label">
+          Or paste/edit your monthly list (one item per line, e.g., <code>mysore sandal soap 2</code>):
+          <textarea id="scanLinesInput" rows="4" placeholder="mysore sandal soap 2&#10;sunflower oil 1&#10;toor dal 1&#10;colgate 1"></textarea>
+        </label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="primary-btn" id="matchListBtn">Find Matching Brands &amp; Prices</button>
+          <button type="button" class="add-btn" id="fillDemoListBtn">Load Demo Monthly List</button>
+        </div>
+        <div id="scanResults" class="scan-results"></div>
+        <div class="scan-footer" id="scanFooter" hidden>
+          <button type="button" class="primary-btn full" id="addAllScannedBtn">Add Selected Items to Basket</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Checkout Modal -->
   <div class="modal-backdrop" id="checkoutModal">
