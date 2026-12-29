@@ -29,6 +29,16 @@ const THEME_META = {
     title: 'Dependable staples for daily cooking.',
     desc: 'Aged Sona Masoori rice, atta, dal, cooking oils, and everyday home essentials.'
   },
+  'Personal Care': {
+    pill: 'Soft Linen · Bath & Daily Care',
+    title: 'Soaps, shampoos, and oral care.',
+    desc: 'Every trusted family brand from ₹25 starter bars to large value packs.'
+  },
+  'Household Essentials': {
+    pill: 'Crisp Slate · Home Care',
+    title: 'Detergents and daily cleaners.',
+    desc: 'Hand-wash powders, Matic liquids, bars, and dishwash gels for spotless homes.'
+  },
   'Health & Wellness': {
     pill: 'Calm Teal · OTC Essentials',
     title: 'Everyday health and first-aid care.',
