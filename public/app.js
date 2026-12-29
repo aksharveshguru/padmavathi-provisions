@@ -27,7 +27,12 @@ const THEME_META = {
   'Pantry Staples': {
     pill: 'Warm Stone · Kitchen Core',
     title: 'Dependable staples for daily cooking.',
-    desc: 'Aged Sona Masoori rice and cold-pressed wood-extracted groundnut oil.'
+    desc: 'Aged Sona Masoori rice, atta, dal, cooking oils, and everyday home essentials.'
+  },
+  'Health & Wellness': {
+    pill: 'Calm Teal · OTC Essentials',
+    title: 'Everyday health and first-aid care.',
+    desc: 'Antiseptics, bandages, cold relief, ORS, and hygiene essentials delivered with your groceries.'
   }
 };
 
@@ -81,7 +86,7 @@ function renderProducts() {
   const query = searchInput.value.trim().toLowerCase();
   const filtered = allProducts.filter((p) => {
     const matchCat = activeCategory === 'All' || p.category === activeCategory;
-    const matchText = !query || p.name.toLowerCase().includes(query) || p.description.toLowerCase().includes(query);
+    const matchText = !query || p.name.toLowerCase().includes(query) || (p.description || '').toLowerCase().includes(query);
     return matchCat && matchText;
   });
 

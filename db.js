@@ -33,7 +33,22 @@ const seedProducts = [
   ['Dairy & Beverages', 'Fresh Set Curd', '500g', 36, 1, 'Thick creamy dahi cup'],
   // Pantry Staples
   ['Pantry Staples', 'Sona Masoori Rice', '5 kg', 345, 1, 'Aged raw rice for daily meals'],
-  ['Pantry Staples', 'Cold-Pressed Groundnut Oil', '1 L', 260, 1, 'Unrefined wood-pressed oil']
+  ['Pantry Staples', 'Cold-Pressed Groundnut Oil', '1 L', 260, 1, 'Unrefined wood-pressed oil'],
+  ['Pantry Staples', 'Aashirvaad Shudh Chakki Atta', '5 kg', 245, 1, '100% whole wheat flour'],
+  ['Pantry Staples', 'Tata Sampann Toor Dal', '1 kg', 155, 1, 'Unpolished yellow pigeon peas'],
+  ['Pantry Staples', 'Sunpure Sunflower Oil', '1 L', 172, 1, 'Refined cooking oil'],
+  ['Pantry Staples', 'Tata Salt Iodised', '1 kg', 32, 1, 'Vacuum evaporated iodised salt'],
+  ['Pantry Staples', 'Surf Excel Easy Wash', '1 kg', 135, 1, 'Detergent powder for bright wash'],
+  ['Pantry Staples', 'Vim Lemon Dishwash Gel', '500ml', 125, 1, 'Grease-cutting liquid dishwash'],
+  // Health & Wellness (OTC Add-Ons)
+  ['Health & Wellness', 'Dettol Antiseptic Liquid', '250ml', 145, 1, 'First aid & surface antiseptic'],
+  ['Health & Wellness', 'Savlon Antiseptic Liquid', '250ml', 135, 1, 'Gentle germ protection liquid'],
+  ['Health & Wellness', 'Band-Aid Washproof Strips', '20 pcs', 50, 1, 'Waterproof adhesive bandages'],
+  ['Health & Wellness', 'Vicks VapoRub', '50g', 165, 1, 'Relief from cold, cough & blocked nose'],
+  ['Health & Wellness', 'Eno Fruit Salt (Lemon)', '6 sachets', 54, 1, 'Fast acidity relief'],
+  ['Health & Wellness', 'Electral ORS Powder', '21.8g', 22, 1, 'Oral rehydration salts'],
+  ['Health & Wellness', 'Whisper Ultra Clean Pads', '7 pcs', 95, 1, 'XL+ sanitary pads'],
+  ['Health & Wellness', 'Stayfree Secure XL Pads', '6 pcs', 45, 1, 'Cottony soft dry cover']
 ];
 
 function initDb() {
@@ -74,7 +89,7 @@ function initDb() {
         `);
         seedProducts.forEach((item) => stmt.run(item));
         stmt.finalize();
-        console.log('Seeded 18 starter products.');
+        console.log('Seeded ' + seedProducts.length + ' starter products.');
       }
     });
   });
