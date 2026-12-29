@@ -54,6 +54,12 @@ let prevTotal = 0;
 let authMode = 'login';
 let currentUser = null;
 
+// Cached geometry for 60fps S-Wave scrolling
+let shelfCards = [];
+let cardCenters = [];
+let lastActiveIdx = -1;
+let waveRafPending = false;
+
 const shelfViewport = document.getElementById('shelfViewport');
 const productGrid = document.getElementById('productGrid');
 const shelfThumb = document.getElementById('shelfThumb');
@@ -115,7 +121,6 @@ function applyUser() {
   document.getElementById('custPhone').value = currentUser.phone;
 }
 
-// 3D Tilt on Login Card
 const loginCard = document.getElementById('loginCard');
 loginCard.addEventListener('mousemove', (e) => {
   const r = loginCard.getBoundingClientRect();
@@ -171,7 +176,7 @@ document.getElementById('guestBtn').addEventListener('click', () => {
 });
 
 /* ========================
-   2. CATALOG & S-WAVE SHELF
+   2. CATALOG & 60FPS S-WAVE
    ======================== */
 async function init() {
   document.getElementById('year').textContent = new Date().getFullYear();
@@ -206,6 +211,12 @@ function setTheme(category) {
   renderProducts();
 }
 
+function cacheShelfGeometry() {
+  shelfCards = Array.from(productGrid.querySelectorAll('.product-card'));
+  cardCenters = shelfCards.map((c) => c.offsetLeft + c.offsetWidth * 0.5);
+  lastActiveIdx = -1;
+}
+
 function renderProducts() {
   const query = searchInput.value.trim().toLowerCase();
   const filtered = allProducts.filter((p) => {
@@ -217,6 +228,8 @@ function renderProducts() {
   itemCountText.textContent = `Showing ${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
   if (filtered.length === 0) {
     productGrid.innerHTML = '<div style="padding:32px;color:#5A625E;">No matching products found.</div>';
+    shelfCards = [];
+    cardCenters = [];
     return;
   }
 
@@ -253,55 +266,106 @@ function renderProducts() {
     `;
   }).join('');
 
+  cacheShelfGeometry();
+  scheduleSWave();
+}
+
+function scheduleSWave() {
+  if (waveRafPending) return;
+  waveRafPending = true;
   requestAnimationFrame(updateSWave);
 }
 
 function updateSWave() {
-  const vpRect = shelfViewport.getBoundingClientRect();
-  const centerX = vpRect.left + vpRect.width / 2;
-  const cards = productGrid.querySelectorAll('.product-card');
-  let closest = null;
+  waveRafPending = false;
+  if (shelfCards.length === 0) return;
+
+  const vpWidth = shelfViewport.clientWidth;
+  const scrollLeft = shelfViewport.scrollLeft;
+  const vpCenter = scrollLeft + vpWidth * 0.5;
+  const half = Math.max(1, vpWidth * 0.5);
+
+  let closestIdx = 0;
   let minDist = Infinity;
 
-  cards.forEach((card) => {
-    const r = card.getBoundingClientRect();
-    const cardCenter = r.left + r.width / 2;
-    const dist = (cardCenter - centerX) / (vpRect.width * 0.5);
+  // Only update transforms for cards near the visible viewport
+  for (let i = 0; i < shelfCards.length; i++) {
+    const rawDist = cardCenters[i] - vpCenter;
+    const absRaw = Math.abs(rawDist);
+    if (absRaw > vpWidth * 1.15) continue;
+
+    const dist = rawDist / half;
     const abs = Math.abs(dist);
-    const waveY = Math.sin(dist * Math.PI * 0.65) * 34;
-    const rotY = Math.max(-22, Math.min(22, -dist * 18));
-    const popZ = Math.max(0, 1 - abs) * 70;
-    const scale = 0.92 + Math.max(0, 1 - abs) * 0.14;
+    const waveY = Math.sin(dist * 2.04) * 28;
+    const rotY = Math.max(-20, Math.min(20, -dist * 16));
+    const popZ = Math.max(0, 1 - abs) * 58;
+    const scale = 0.93 + Math.max(0, 1 - abs) * 0.12;
 
-    card.style.transform = `translateY(${waveY.toFixed(1)}px) translateZ(${popZ.toFixed(1)}px) rotateY(${rotY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-    card.style.opacity = Math.max(0.45, 1 - abs * 0.45).toFixed(2);
-    if (abs < minDist) { minDist = abs; closest = card; }
-  });
+    const card = shelfCards[i];
+    card.style.transform = `translate3d(0, ${waveY.toFixed(1)}px, ${popZ.toFixed(1)}px) rotateY(${rotY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+    card.style.opacity = Math.max(0.5, 1 - abs * 0.42).toFixed(2);
 
-  cards.forEach((c) => c.classList.toggle('active-drawer', c === closest));
-  const maxScroll = Math.max(1, shelfViewport.scrollWidth - shelfViewport.clientWidth);
-  const pct = (shelfViewport.scrollLeft / maxScroll) * 86;
-  shelfThumb.style.left = `${pct}%`;
+    if (abs < minDist) {
+      minDist = abs;
+      closestIdx = i;
+    }
+  }
+
+  if (closestIdx !== lastActiveIdx) {
+    if (lastActiveIdx >= 0 && shelfCards[lastActiveIdx]) {
+      shelfCards[lastActiveIdx].classList.remove('active-drawer');
+    }
+    shelfCards[closestIdx].classList.add('active-drawer');
+    lastActiveIdx = closestIdx;
+  }
+
+  const maxScroll = Math.max(1, shelfViewport.scrollWidth - vpWidth);
+  const pct = (scrollLeft / maxScroll) * 86;
+  shelfThumb.style.transform = `translateX(${pct}%)`;
 }
 
 window.centerDrawer = function (card) {
-  const targetLeft = card.offsetLeft - (shelfViewport.clientWidth / 2) + (card.offsetWidth / 2);
+  const targetLeft = card.offsetLeft - (shelfViewport.clientWidth * 0.5) + (card.offsetWidth * 0.5);
   shelfViewport.scrollTo({ left: targetLeft, behavior: 'smooth' });
 };
 
-shelfViewport.addEventListener('scroll', () => requestAnimationFrame(updateSWave));
+shelfViewport.addEventListener('scroll', scheduleSWave, { passive: true });
 shelfViewport.addEventListener('wheel', (e) => {
   if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
     e.preventDefault();
-    shelfViewport.scrollLeft += e.deltaY;
+    shelfViewport.scrollLeft += e.deltaY * 1.1;
   }
 }, { passive: false });
+
+// Smooth click-and-drag support on desktop
+let isDown = false;
+let dragStartX = 0;
+let dragStartScroll = 0;
+shelfViewport.addEventListener('mousedown', (e) => {
+  if (e.target.closest('button')) return;
+  isDown = true;
+  dragStartX = e.pageX;
+  dragStartScroll = shelfViewport.scrollLeft;
+  shelfViewport.classList.add('dragging');
+});
+window.addEventListener('mouseup', () => {
+  isDown = false;
+  shelfViewport.classList.remove('dragging');
+});
+shelfViewport.addEventListener('mousemove', (e) => {
+  if (!isDown) return;
+  shelfViewport.scrollLeft = dragStartScroll - (e.pageX - dragStartX) * 1.2;
+});
 
 document.getElementById('shelfPrevBtn').addEventListener('click', () => {
   shelfViewport.scrollBy({ left: -290, behavior: 'smooth' });
 });
 document.getElementById('shelfNextBtn').addEventListener('click', () => {
   shelfViewport.scrollBy({ left: 290, behavior: 'smooth' });
+});
+window.addEventListener('resize', () => {
+  cacheShelfGeometry();
+  scheduleSWave();
 });
 
 /* ========================
@@ -380,7 +444,10 @@ window.changeQty = function (id, delta, originEl) {
   if (next <= 0) delete cart[id];
   else cart[id] = next;
   if (delta > 0) flyToCart(originEl);
+  const keepScroll = shelfViewport.scrollLeft;
   renderProducts();
+  shelfViewport.scrollLeft = keepScroll;
+  scheduleSWave();
   updateCartUI();
 };
 
@@ -595,6 +662,6 @@ window.addEventListener('scroll', () => {
   const max = document.documentElement.scrollHeight - window.innerHeight;
   const pct = max > 0 ? (window.scrollY / max) * 100 : 0;
   document.getElementById('scrollProgress').style.width = `${pct}%`;
-});
+}, { passive: true });
 
 init();
