@@ -311,7 +311,7 @@ html, body {
 }
 .search-wrap input:focus { border-color: var(--accent); }
 
-/* Curved S-Wave Pull-Out Pantry Shelf */
+/* Curved S-Wave Pull-Out Pantry Shelf (GPU Optimized) */
 .catalog { max-width: 1200px; margin: 0 auto; padding: 26px 24px 56px; }
 .catalog-meta {
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
@@ -324,16 +324,18 @@ html, body {
   height: 410px;
   overflow-x: auto;
   overflow-y: hidden;
-  perspective: 1200px;
+  perspective: 1100px;
   background: linear-gradient(180deg, rgba(90, 61, 40, 0.08) 0%, rgba(90, 61, 40, 0.16) 50%, rgba(90, 61, 40, 0.08) 100%);
   border-top: 6px solid var(--wood);
   border-bottom: 8px solid var(--wood);
   border-radius: 6px;
   scrollbar-width: none;
   cursor: grab;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 .shelf-viewport::-webkit-scrollbar { display: none; }
-.shelf-viewport:active { cursor: grabbing; }
+.shelf-viewport.dragging { cursor: grabbing; user-select: none; }
 
 .shelf-rail {
   display: flex;
@@ -341,12 +343,13 @@ html, body {
   gap: 22px;
   height: 100%;
   padding: 0 38%;
-  transform-style: preserve-3d;
+  width: max-content;
 }
 
 .product-card {
   position: relative;
   flex: 0 0 265px;
+  width: 265px;
   min-height: 255px;
   background: #FBF8F1;
   border: 2px solid var(--wood-light);
@@ -355,8 +358,12 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 8px 18px rgba(45, 30, 18, 0.16);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease, opacity 240ms ease;
+  box-shadow: 0 8px 18px rgba(45, 30, 18, 0.15);
+  /* NO transform transition here so scroll stays locked at 60fps */
+  transition: border-color 180ms ease, background-color 180ms ease;
+  will-change: transform, opacity;
+  contain: layout style paint;
+  backface-visibility: hidden;
   cursor: pointer;
 }
 .product-card::after {
@@ -369,11 +376,10 @@ html, body {
   height: 7px;
   border-radius: 999px;
   background: linear-gradient(180deg, #D5B16A 0%, #8C6A2E 100%);
-  box-shadow: 0 2px 4px rgba(0,0,0,0.28);
 }
 .product-card.active-drawer {
   border-color: var(--highlight);
-  box-shadow: 0 24px 48px rgba(27, 59, 43, 0.28), 0 0 0 2px rgba(184, 146, 74, 0.35);
+  box-shadow: 0 18px 34px rgba(27, 59, 43, 0.24), 0 0 0 2px rgba(184, 146, 74, 0.35);
   background: #FFFFFF;
 }
 
@@ -394,11 +400,11 @@ html, body {
 }
 .nav-arrow:hover { border-color: var(--accent); color: var(--accent); }
 .shelf-track { flex: 1; height: 3px; background: var(--line); position: relative; overflow: hidden; }
-.shelf-thumb { position: absolute; left: 0; top: 0; height: 100%; width: 14%; background: var(--accent); transition: left 120ms linear; }
+.shelf-thumb { position: absolute; left: 0; top: 0; height: 100%; width: 14%; background: var(--accent); will-change: transform; }
 
 .add-btn {
   padding: 7px 14px; border: 1px solid var(--accent); background: transparent;
-  color: var(--accent); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 180ms ease;
+  color: var(--accent); font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 160ms ease, color 160ms ease;
 }
 .add-btn:hover { background: var(--accent); color: var(--accent-ink); }
 .add-btn:disabled { border-color: var(--line); color: var(--muted); cursor: not-allowed; background: transparent; }
