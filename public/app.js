@@ -74,7 +74,7 @@ const deliveryFillEl = document.getElementById('deliveryFill');
 const openCheckoutBtn = document.getElementById('openCheckoutBtn');
 
 /* ========================
-   1. 3D VAULT SPLASH & AUTH
+1. 3D VAULT SPLASH & AUTH
    ======================== */
 function runVaultSplash() {
   const overlay = document.getElementById('vaultOverlay');
@@ -176,7 +176,7 @@ document.getElementById('guestBtn').addEventListener('click', () => {
 });
 
 /* ========================
-   2. CATALOG & 60FPS S-WAVE
+2. CATALOG & 60FPS S-WAVE
    ======================== */
 async function init() {
   document.getElementById('year').textContent = new Date().getFullYear();
@@ -217,6 +217,15 @@ function cacheShelfGeometry() {
   lastActiveIdx = -1;
 }
 
+function getInitials(name) {
+  return String(name || 'P')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0] || '')
+    .join('')
+    .toUpperCase();
+}
+
 function renderProducts() {
   const query = searchInput.value.trim().toLowerCase();
   const filtered = allProducts.filter((p) => {
@@ -248,9 +257,21 @@ function renderProducts() {
         </div>`;
     }
 
+    const safeUrl = (p.image_url || '').trim();
+    const mediaHtml = safeUrl
+      ? `<div class="card-img-wrap">
+           <img src="${safeUrl}" alt="${p.name}" class="card-img" loading="lazy"
+                onerror="this.parentElement.classList.add('img-fallback'); this.remove();" />
+           <span class="card-img-monogram">${getInitials(p.name)}</span>
+         </div>`
+      : `<div class="card-img-wrap img-fallback">
+           <span class="card-img-monogram">${getInitials(p.name)}</span>
+         </div>`;
+
     return `
       <article class="product-card" data-id="${p.id}" onclick="centerDrawer(this)">
         <div>
+          ${mediaHtml}
           <div class="card-cat">${p.category}</div>
           <h3 class="card-name">${p.name}</h3>
           <p class="card-desc">${p.description || ''}</p>
@@ -369,7 +390,7 @@ window.addEventListener('resize', () => {
 });
 
 /* ========================
-   3. CART + PARABOLA + BLAST
+3. CART + PARABOLA + BLAST
    ======================== */
 function flyToCart(originEl) {
   if (!originEl) return;
@@ -495,7 +516,7 @@ function updateCartUI() {
 }
 
 /* ========================
-   4. SNAP-TO-CART SCANNER
+4. SNAP-TO-CART SCANNER
    ======================== */
 const scanModal = document.getElementById('scanModal');
 const scanResultsEl = document.getElementById('scanResults');
@@ -567,7 +588,7 @@ document.getElementById('addAllScannedBtn').addEventListener('click', () => {
 });
 
 /* ========================
-   5. DRAWER & CHECKOUT
+5. DRAWER & CHECKOUT
    ======================== */
 const cartDrawer = document.getElementById('cartDrawer');
 const cartBackdrop = document.getElementById('cartBackdrop');
