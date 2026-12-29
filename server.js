@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
+const crypto = require('crypto');
 const path = require('path');
 const { db, initDb } = require('./db');
 
@@ -17,6 +18,12 @@ app.use(cors());
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Helper for secure password hashing (built-in Node crypto)
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return { hash, salt };
+}
+
 // Middleware to protect Admin routes
 function requireAdmin(req, res, next) {
   const provided = req.headers['x-admin-password'];
@@ -31,6 +38,54 @@ app.get('/api/config', (req, res) => {
   res.json({ whatsappNumber: WHATSAPP_NUMBER });
 });
 
+// Customer Auth: Register
+app.post('/api/auth/register', (req, res) => {
+  const { name, phone, password } = req.body || {};
+  if (!name || !phone || !password) {
+    return res.status(400).json({ error: 'Name, phone, and password are required.' });
+  }
+  const cleanPhone = String(phone).trim();
+  const { hash, salt } = hashPassword(password);
+
+  db.run(
+    `INSERT INTO users (name, phone, password_hash, salt) VALUES (?, ?, ?, ?)`,
+    [String(name).trim().slice(0, 100), cleanPhone.slice(0, 20), hash, salt],
+    function (err) {
+      if (err) {
+        if (err.message.includes('UNIQUE')) {
+          return res.status(409).json({ error: 'Phone number already registered. Please sign in.' });
+        }
+        return res.status(500).json({ error: 'Database error.' });
+      }
+      res.status(201).json({
+        user: { id: this.lastID, name: String(name).trim(), phone: cleanPhone }
+      });
+    }
+  );
+});
+
+// Customer Auth: Login
+app.post('/api/auth/login', (req, res) => {
+  const { phone, password } = req.body || {};
+  if (!phone || !password) {
+    return res.status(400).json({ error: 'Phone and password are required.' });
+  }
+  db.get(
+    `SELECT id, name, phone, password_hash, salt FROM users WHERE phone = ?`,
+    [String(phone).trim()],
+    (err, user) => {
+      if (err) return res.status(500).json({ error: 'Database error.' });
+      if (!user) return res.status(401).json({ error: 'Account not found.' });
+
+      const { hash } = hashPassword(password, user.salt);
+      if (hash !== user.password_hash) {
+        return res.status(401).json({ error: 'Incorrect password.' });
+      }
+      res.json({ user: { id: user.id, name: user.name, phone: user.phone } });
+    }
+  );
+});
+
 // Public: Get all products (optional ?category= filter)
 app.get('/api/products', (req, res) => {
   const { category } = req.query;
@@ -42,6 +97,37 @@ app.get('/api/products', (req, res) => {
   db.all(sql, params, (err, rows) => {
     if (err) return res.status(500).json({ error: 'Database error' });
     res.json(rows);
+  });
+});
+
+// Snap-to-Cart: Match scanned list lines against SQLite catalog
+app.post('/api/scan-list', (req, res) => {
+  const lines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+  if (lines.length === 0) {
+    return res.status(400).json({ error: 'Provide an array of list lines to match.' });
+  }
+
+  db.all(`SELECT * FROM products WHERE in_stock = 1 ORDER BY price ASC`, [], (err, products) => {
+    if (err) return res.status(500).json({ error: 'Database error.' });
+
+    const results = lines.map((raw) => {
+      const text = String(raw || '').trim();
+      const qtyMatch = text.match(/(\d+)\s*$/);
+      const qty = qtyMatch ? Math.max(1, parseInt(qtyMatch[1], 10)) : 1;
+      const query = text.replace(/\b\d+\s*(kg|g|l|ml|pcs)?\b/gi, '').trim().toLowerCase();
+
+      const words = query.split(/\s+/).filter((w) => w.length > 2);
+      const matches = products
+        .filter((p) => {
+          const hay = `${p.name} ${p.description} ${p.category}`.toLowerCase();
+          return words.length === 0 ? false : words.every((w) => hay.includes(w)) || words.some((w) => hay.includes(w));
+        })
+        .slice(0, 6);
+
+      return { raw: text, qty, options: matches };
+    });
+
+    res.json({ results });
   });
 });
 
@@ -79,21 +165,22 @@ app.post('/api/orders', (req, res) => {
 
 // Admin: Add a product
 app.post('/api/admin/products', requireAdmin, (req, res) => {
-  const { category, name, unit, price, in_stock, description } = req.body;
+  const { category, name, unit, price, in_stock, description, image_url } = req.body;
   if (!category || !name || !unit || price === undefined) {
     return res.status(400).json({ error: 'category, name, unit, and price are required.' });
   }
 
   db.run(
-    `INSERT INTO products (category, name, unit, price, in_stock, description)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO products (category, name, unit, price, in_stock, description, image_url)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [
       String(category).trim(),
       String(name).trim(),
       String(unit).trim(),
       Number(price),
       in_stock === false || in_stock === 0 ? 0 : 1,
-      String(description || '').trim()
+      String(description || '').trim(),
+      String(image_url || '').trim()
     ],
     function (err) {
       if (err) return res.status(500).json({ error: 'Failed to add product' });
@@ -104,10 +191,10 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
 
 // Admin: Update product price or stock status
 app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
-  const { price, in_stock } = req.body;
+  const { price, in_stock, image_url } = req.body;
   db.run(
-    'UPDATE products SET price = ?, in_stock = ? WHERE id = ?',
-    [Number(price), in_stock ? 1 : 0, Number(req.params.id)],
+    'UPDATE products SET price = ?, in_stock = ?, image_url = COALESCE(?, image_url) WHERE id = ?',
+    [Number(price), in_stock ? 1 : 0, image_url !== undefined ? String(image_url).trim() : null, Number(req.params.id)],
     function (err) {
       if (err) return res.status(500).json({ error: 'Failed to update product' });
       if (this.changes === 0) return res.status(404).json({ error: 'Product not found' });
