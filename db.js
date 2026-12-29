@@ -1,3 +1,4 @@
+
 const imageMap = require('./imageMap');
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
@@ -347,7 +348,7 @@ function initDb() {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )
     `);
-
+    db.run("UPDATE products SET image_url = '' WHERE image_url LIKE '%openfoodfacts.org%'");
     db.get('SELECT COUNT(*) AS count FROM products', (err, row) => {
       if (err) return console.error(err.message);
       if (row.count === 0) {
