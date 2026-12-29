@@ -1,3 +1,4 @@
+const imageMap = require('./imageMap');
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 
@@ -355,7 +356,8 @@ function initDb() {
           VALUES (?, ?, ?, ?, ?, ?, ?)
         `);
         seedProducts.forEach((item) => {
-          stmt.run([...item, item[6] || '']);
+          const imgUrl = item[6] || imageMap[item[1]] || '';
+          stmt.run([...item.slice(0, 6), imgUrl]);
         });
         stmt.finalize();
         console.log('Seeded ' + seedProducts.length + ' products.');
