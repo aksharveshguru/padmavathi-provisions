@@ -489,7 +489,17 @@ html, body {
 .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* Modals */
-.modal-backdrop { display: grid; place-items: center; padding: 16px; z-index: 80; }
+.modal-backdrop {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 80;
+  backdrop-filter: blur(0px);
+  transition: opacity 280ms ease, backdrop-filter 280ms ease;
+}
+.modal-backdrop.open {
+  backdrop-filter: blur(4px);
+}
 .modal-card { width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); }
 .modal-wide { max-width: 640px; }
 .checkout-form { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
@@ -506,6 +516,13 @@ html, body {
   padding: 26px;
   background: var(--surface);
   border: 1px solid var(--highlight);
+  opacity: 0;
+  transform: translateY(28px) scale(0.92);
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
+}
+.modal-backdrop.open .pdp-card {
+  opacity: 1;
+  transform: translateY(0) scale(1);
 }
 .pdp-close {
   position: absolute;
