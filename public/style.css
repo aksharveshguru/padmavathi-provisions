@@ -386,22 +386,27 @@ html, body {
 .card-img-wrap {
   position: relative;
   width: 100%;
-  height: 108px;
+  height: 130px;
   border-radius: 3px;
   border: 1px solid var(--line);
-  background: var(--hero-tint);
+  background: #FFFFFF;
   margin-bottom: 10px;
   overflow: hidden;
   display: grid;
   place-items: center;
+  padding: 8px;
 }
 .card-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
   position: relative;
   z-index: 2;
+  transition: transform 260ms ease;
+}
+.product-card:hover .card-img {
+  transform: scale(1.06);
 }
 .card-img-monogram {
   position: absolute;
