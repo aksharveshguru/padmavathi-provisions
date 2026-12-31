@@ -129,7 +129,7 @@
   <main class="catalog">
     <div class="catalog-meta">
       <span id="itemCountText">Loading items...</span>
-      <span class="shelf-hint">Scroll or drag the curved shelf · Click any drawer to pull it forward</span>
+      <span class="shelf-hint">Scroll or drag the curved shelf · Click any item for full details</span>
     </div>
     <div class="shelf-viewport" id="shelfViewport">
       <div class="shelf-rail" id="productGrid"></div>
@@ -140,6 +140,69 @@
       <button type="button" class="nav-arrow" id="shelfNextBtn" aria-label="Next drawer">&rarr;</button>
     </div>
   </main>
+
+  <!-- Product Detail Modal (PDP) -->
+  <div class="modal-backdrop" id="productDetailModal" aria-hidden="true">
+    <div class="modal-card pdp-card">
+      <button class="icon-btn pdp-close" id="closePdpBtn" aria-label="Close product details">&times;</button>
+      <div class="pdp-grid">
+        <div class="pdp-media-col">
+          <div class="pdp-img-wrap" id="pdpImgWrap">
+            <img id="pdpImg" src="" alt="" class="pdp-img" />
+            <span class="pdp-monogram" id="pdpMonogram">PP</span>
+          </div>
+          <div class="pdp-trust-row">
+            <span>✓ 100% Authentic</span>
+            <span>✓ Fresh Stock</span>
+            <span>✓ Local Store</span>
+          </div>
+        </div>
+
+        <div class="pdp-info-col">
+          <div class="pdp-meta-top">
+            <span class="card-cat" id="pdpCategory">Category</span>
+            <span class="pdp-stock-badge" id="pdpStockBadge">In Stock</span>
+          </div>
+          <h2 class="pdp-title" id="pdpName">Product Name</h2>
+          <p class="pdp-desc" id="pdpDesc">Product description goes here.</p>
+
+          <div class="pdp-price-row">
+            <span class="pdp-price" id="pdpPrice">₹0</span>
+            <span class="pdp-unit" id="pdpUnit">per unit</span>
+          </div>
+
+          <div class="pdp-qty-actions">
+            <div class="stepper pdp-stepper">
+              <button type="button" id="pdpQtyMinus">−</button>
+              <span id="pdpQtyVal">1</span>
+              <button type="button" id="pdpQtyPlus">+</button>
+            </div>
+            <button type="button" class="add-btn pdp-btn" id="pdpAddBtn">Add to Cart</button>
+            <button type="button" class="primary-btn pdp-btn" id="pdpBuyNowBtn">Buy Now</button>
+          </div>
+
+          <div class="pdp-section">
+            <h4>Delivery &amp; Payment Options</h4>
+            <ul class="pdp-list">
+              <li><strong>Free Local Delivery:</strong> Orders ₹499+ around Kurubarahalli</li>
+              <li><strong>Express Store Pickup:</strong> Ready in 15 mins at Padmavathi Provisions</li>
+              <li><strong>Payment:</strong> Cash on Delivery or UPI (GPay / PhonePe / Paytm) on delivery</li>
+            </ul>
+          </div>
+
+          <div class="pdp-section pdp-support">
+            <span>Need help or bulk order pricing?</span>
+            <a href="#" id="pdpWhatsappHelp" target="_blank" rel="noopener">WhatsApp Customer Care &rarr;</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="pdp-recs-wrap">
+        <h4 class="pdp-recs-title">You Might Also Like</h4>
+        <div class="pdp-recs-grid" id="pdpRecsGrid"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- Slide-over Cart Drawer -->
   <div class="backdrop" id="cartBackdrop"></div>
