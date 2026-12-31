@@ -1,1 +1,26 @@
-module.exports = {};
+module.exports = {
+  "Palak (Spinach)": "/images/palak2.jpg",
+  "California Almonds": "/images/almonds.jpg",
+  "W320 Cashews": "/images/cashew.jpg",
+  "Green Cardamom": "/images/green cardamon.jpg",
+  "Roasted Makhana": "/images/ROASTED makhana1.jpg",
+  "Nandini GoodLife Milk": "/images/nandini-good-life-toned-milk.webp",
+  "Sona Masoori Rice": "/images/Sona-Massori-rice1.webp",
+  "Aashirvaad Shudh Chakki Atta": "/images/aashirvaad chakki atta.webp",
+  "Tata Salt Iodised": "/images/Tata_Salt_Iodised.webp",
+  "Ragi Biscuits": "/images/Ragi-Cookies.webp",
+  "Britannia Marie Gold": "/images/marie gold biscult.webp",
+  "Sunfeast Dark Fantasy Choco Fills": "/images/dark fantasy.webp",
+  "Fortune Refined Sunflower Oil": "/images/fortune oil can.webp",
+  "Fortune Rice Bran Oil": "/images/fortune rice bran oil.webp",
+  "Freedom Refined Sunflower Oil": "/images/Freedom-Refined-Sunflower-Oil-5l.webp",
+  "Sunpure Refined Sunflower Oil": "/images/sunpure 5l oil.webp",
+  "Dove Cream Beauty Bar": "/images/dove cream bar soap.webp",
+  "Dove Serum Bar": "/images/dove serum bar.webp",
+  "Pears Pure & Gentle": "/images/pears pure and gentle.webp",
+  "Pears Variety Pack": "/images/pears variety pack.webp",
+  "Santoor Sandal & Turmeric": "/images/santoor sandal soap.webp",
+  "Lifebuoy Total": "/images/Lifebuoy_soap.webp",
+  "Dettol Original Mega": "/images/dettol-original-soap.webp",
+  "Chandrika Ayurvedic Soap": "/images/chandrika soap.webp"
+};
