@@ -269,7 +269,7 @@ function renderProducts() {
          </div>`;
 
     return `
-      <article class="product-card" data-id="${p.id}" onclick="centerDrawer(this)">
+      <article class="product-card" data-id="${p.id}" onclick="openProductDetail(${p.id})">
         <div>
           ${mediaHtml}
           <div class="card-cat">${p.category}</div>
@@ -309,7 +309,6 @@ function updateSWave() {
   let closestIdx = 0;
   let minDist = Infinity;
 
-  // Only update transforms for cards near the visible viewport
   for (let i = 0; i < shelfCards.length; i++) {
     const rawDist = cardCenters[i] - vpCenter;
     const absRaw = Math.abs(rawDist);
@@ -358,7 +357,6 @@ shelfViewport.addEventListener('wheel', (e) => {
   }
 }, { passive: false });
 
-// Smooth click-and-drag support on desktop
 let isDown = false;
 let dragStartX = 0;
 let dragStartScroll = 0;
@@ -684,5 +682,107 @@ window.addEventListener('scroll', () => {
   const pct = max > 0 ? (window.scrollY / max) * 100 : 0;
   document.getElementById('scrollProgress').style.width = `${pct}%`;
 }, { passive: true });
+
+/* ========================
+6. PRODUCT DETAIL MODAL (PDP)
+   ======================== */
+const pdpModal = document.getElementById('productDetailModal');
+let activePdpProduct = null;
+let pdpQty = 1;
+
+window.openProductDetail = function (id) {
+  const p = allProducts.find((item) => item.id === Number(id));
+  if (!p) return;
+  activePdpProduct = p;
+  pdpQty = 1;
+
+  document.getElementById('pdpCategory').textContent = p.category;
+  document.getElementById('pdpName').textContent = p.name;
+  document.getElementById('pdpDesc').textContent = p.description || 'Quality everyday essential stocked fresh at Padmavathi Provisions.';
+  document.getElementById('pdpPrice').textContent = `₹${p.price}`;
+  document.getElementById('pdpUnit').textContent = p.unit;
+  document.getElementById('pdpQtyVal').textContent = pdpQty;
+
+  const badge = document.getElementById('pdpStockBadge');
+  badge.textContent = p.in_stock ? 'In Stock' : 'Out of Stock';
+  badge.classList.toggle('out', !p.in_stock);
+
+  document.getElementById('pdpAddBtn').disabled = !p.in_stock;
+  document.getElementById('pdpBuyNowBtn').disabled = !p.in_stock;
+
+  const imgWrap = document.getElementById('pdpImgWrap');
+  const img = document.getElementById('pdpImg');
+  document.getElementById('pdpMonogram').textContent = getInitials(p.name);
+  const safeUrl = (p.image_url || '').trim();
+  if (safeUrl) {
+    imgWrap.classList.remove('img-fallback');
+    img.src = safeUrl;
+    img.alt = p.name;
+    img.onerror = () => imgWrap.classList.add('img-fallback');
+  } else {
+    img.removeAttribute('src');
+    imgWrap.classList.add('img-fallback');
+  }
+
+  const helpMsg = `Hi Padmavathi Provisions, I have a question about *${p.name}* (${p.unit} — ₹${p.price}).`;
+  document.getElementById('pdpWhatsappHelp').href = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(helpMsg)}`;
+
+  const recs = allProducts
+    .filter((item) => item.category === p.category && item.id !== p.id)
+    .slice(0, 4);
+  document.getElementById('pdpRecsGrid').innerHTML = recs.map((r) => `
+    <div class="pdp-rec-card" onclick="openProductDetail(${r.id})">
+      <div class="pdp-rec-name">${r.name}</div>
+      <div class="pdp-rec-price">₹${r.price} <span style="font-weight:400;color:#5A625E;font-size:11px;">· ${r.unit}</span></div>
+    </div>
+  `).join('');
+
+  pdpModal.classList.add('open');
+  pdpModal.setAttribute('aria-hidden', 'false');
+};
+
+document.getElementById('closePdpBtn').addEventListener('click', () => {
+  pdpModal.classList.remove('open');
+  pdpModal.setAttribute('aria-hidden', 'true');
+});
+pdpModal.addEventListener('click', (e) => {
+  if (e.target === pdpModal) {
+    pdpModal.classList.remove('open');
+    pdpModal.setAttribute('aria-hidden', 'true');
+  }
+});
+
+document.getElementById('pdpQtyMinus').addEventListener('click', () => {
+  if (pdpQty > 1) {
+    pdpQty--;
+    document.getElementById('pdpQtyVal').textContent = pdpQty;
+  }
+});
+document.getElementById('pdpQtyPlus').addEventListener('click', () => {
+  pdpQty++;
+  document.getElementById('pdpQtyVal').textContent = pdpQty;
+});
+
+document.getElementById('pdpAddBtn').addEventListener('click', () => {
+  if (!activePdpProduct || !activePdpProduct.in_stock) return;
+  cart[activePdpProduct.id] = (cart[activePdpProduct.id] || 0) + pdpQty;
+  const keepScroll = shelfViewport.scrollLeft;
+  renderProducts();
+  shelfViewport.scrollLeft = keepScroll;
+  scheduleSWave();
+  updateCartUI();
+  pdpModal.classList.remove('open');
+  toggleCart(true);
+});
+
+document.getElementById('pdpBuyNowBtn').addEventListener('click', () => {
+  if (!activePdpProduct || !activePdpProduct.in_stock) return;
+  cart[activePdpProduct.id] = (cart[activePdpProduct.id] || 0) + pdpQty;
+  updateCartUI();
+  pdpModal.classList.remove('open');
+  document.getElementById('checkoutForm').hidden = false;
+  document.getElementById('orderConfirmation').hidden = true;
+  checkoutModal.classList.add('open');
+});
 
 init();
