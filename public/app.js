@@ -357,12 +357,16 @@ shelfViewport.addEventListener('wheel', (e) => {
   }
 }, { passive: false });
 
+// Smooth click-and-drag support on desktop (prevents accidental opens while scrolling)
 let isDown = false;
+let hasDragged = false;
 let dragStartX = 0;
 let dragStartScroll = 0;
+
 shelfViewport.addEventListener('mousedown', (e) => {
   if (e.target.closest('button')) return;
   isDown = true;
+  hasDragged = false;
   dragStartX = e.pageX;
   dragStartScroll = shelfViewport.scrollLeft;
   shelfViewport.classList.add('dragging');
@@ -370,10 +374,13 @@ shelfViewport.addEventListener('mousedown', (e) => {
 window.addEventListener('mouseup', () => {
   isDown = false;
   shelfViewport.classList.remove('dragging');
+  setTimeout(() => { hasDragged = false; }, 60);
 });
 shelfViewport.addEventListener('mousemove', (e) => {
   if (!isDown) return;
-  shelfViewport.scrollLeft = dragStartScroll - (e.pageX - dragStartX) * 1.2;
+  const diff = e.pageX - dragStartX;
+  if (Math.abs(diff) > 6) hasDragged = true;
+  shelfViewport.scrollLeft = dragStartScroll - diff * 1.2;
 });
 
 document.getElementById('shelfPrevBtn').addEventListener('click', () => {
@@ -661,8 +668,8 @@ document.getElementById('checkoutForm').addEventListener('submit', async (e) => 
     conf.hidden = false;
     conf.innerHTML = `
       <div class="wax-stamp">CONFIRMED</div>
-      <h3>Order #${data.orderId} Saved</h3>
-      <p style="font-size:13px;color:#5A625E;">Tap below to send your order summary to the store on WhatsApp.</p>
+      <h3>Order #${data.orderId} Sent to Store</h3>
+      <p style="font-size:13px;color:#5A625E;">Your order is now live in the Admin Portal for packing &amp; delivery. You can also send a copy via WhatsApp below.</p>
       <a href="${waUrl}" target="_blank" rel="noopener" class="primary-btn">Send on WhatsApp</a>
     `;
   } catch (err) {
@@ -691,8 +698,16 @@ let activePdpProduct = null;
 let pdpQty = 1;
 
 window.openProductDetail = function (id) {
+  if (hasDragged) return; // Ignore click if the user was dragging the shelf
   const p = allProducts.find((item) => item.id === Number(id));
   if (!p) return;
+
+  // Smoothly pull the clicked card forward in the curved shelf
+  const cardEl = productGrid.querySelector(`.product-card[data-id="${id}"]`);
+  if (cardEl && typeof window.centerDrawer === 'function') {
+    window.centerDrawer(cardEl);
+  }
+
   activePdpProduct = p;
   pdpQty = 1;
 
