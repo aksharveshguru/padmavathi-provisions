@@ -18,13 +18,11 @@ app.use(cors());
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Helper for secure password hashing (built-in Node crypto)
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
   return { hash, salt };
 }
 
-// Middleware to protect Admin routes
 function requireAdmin(req, res, next) {
   const provided = req.headers['x-admin-password'];
   if (!provided || provided !== ADMIN_PASSWORD) {
@@ -33,7 +31,7 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-// Public config (returns WhatsApp number, never exposes admin password)
+// Public config
 app.get('/api/config', (req, res) => {
   res.json({ whatsappNumber: WHATSAPP_NUMBER });
 });
@@ -86,7 +84,7 @@ app.post('/api/auth/login', (req, res) => {
   );
 });
 
-// Public: Get all products (optional ?category= filter)
+// Public: Get all products
 app.get('/api/products', (req, res) => {
   const { category } = req.query;
   const sql = category && category !== 'All'
@@ -100,7 +98,7 @@ app.get('/api/products', (req, res) => {
   });
 });
 
-// Snap-to-Cart: Match scanned list lines against SQLite catalog
+// Snap-to-Cart
 app.post('/api/scan-list', (req, res) => {
   const lines = Array.isArray(req.body?.lines) ? req.body.lines : [];
   if (lines.length === 0) {
@@ -131,7 +129,7 @@ app.post('/api/scan-list', (req, res) => {
   });
 });
 
-// Public: Place a new order
+// Public: Place order
 app.post('/api/orders', (req, res) => {
   const { customer_name, phone, fulfillment_type, address, items } = req.body;
 
@@ -163,21 +161,27 @@ app.post('/api/orders', (req, res) => {
   });
 });
 
-// Admin: Add a product
+// ========================
+// ADMIN: PRODUCTS
+// ========================
 app.post('/api/admin/products', requireAdmin, (req, res) => {
-  const { category, name, unit, price, in_stock, description, image_url } = req.body;
+  const { category, name, unit, price, cost_price, in_stock, description, image_url } = req.body;
   if (!category || !name || !unit || price === undefined) {
     return res.status(400).json({ error: 'category, name, unit, and price are required.' });
   }
 
+  const sellingPrice = Number(price);
+  const costVal = cost_price !== undefined && cost_price !== '' ? Number(cost_price) : Math.round(sellingPrice * 0.82 * 100) / 100;
+
   db.run(
-    `INSERT INTO products (category, name, unit, price, in_stock, description, image_url)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO products (category, name, unit, price, cost_price, in_stock, description, image_url)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       String(category).trim(),
       String(name).trim(),
       String(unit).trim(),
-      Number(price),
+      sellingPrice,
+      costVal,
       in_stock === false || in_stock === 0 ? 0 : 1,
       String(description || '').trim(),
       String(image_url || '').trim()
@@ -189,12 +193,22 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
   );
 });
 
-// Admin: Update product price or stock status
 app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
-  const { price, in_stock, image_url } = req.body;
+  const { price, cost_price, in_stock, image_url } = req.body;
   db.run(
-    'UPDATE products SET price = ?, in_stock = ?, image_url = COALESCE(?, image_url) WHERE id = ?',
-    [Number(price), in_stock ? 1 : 0, image_url !== undefined ? String(image_url).trim() : null, Number(req.params.id)],
+    `UPDATE products
+     SET price = ?,
+         cost_price = COALESCE(?, cost_price),
+         in_stock = ?,
+         image_url = COALESCE(?, image_url)
+     WHERE id = ?`,
+    [
+      Number(price),
+      cost_price !== undefined && cost_price !== '' ? Number(cost_price) : null,
+      in_stock ? 1 : 0,
+      image_url !== undefined ? String(image_url).trim() : null,
+      Number(req.params.id)
+    ],
     function (err) {
       if (err) return res.status(500).json({ error: 'Failed to update product' });
       if (this.changes === 0) return res.status(404).json({ error: 'Product not found' });
@@ -203,7 +217,6 @@ app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
   );
 });
 
-// Admin: Delete product
 app.delete('/api/admin/products/:id', requireAdmin, (req, res) => {
   db.run('DELETE FROM products WHERE id = ?', [Number(req.params.id)], function (err) {
     if (err) return res.status(500).json({ error: 'Failed to delete product' });
@@ -211,11 +224,174 @@ app.delete('/api/admin/products/:id', requireAdmin, (req, res) => {
   });
 });
 
-// Admin: Get all orders
+// ========================
+// ADMIN: ORDERS & STATUS
+// ========================
 app.get('/api/admin/orders', requireAdmin, (req, res) => {
   db.all('SELECT * FROM orders ORDER BY created_at DESC', [], (err, rows) => {
     if (err) return res.status(500).json({ error: 'Failed to load orders' });
     res.json(rows.map((r) => ({ ...r, items: JSON.parse(r.items_json || '[]') })));
+  });
+});
+
+app.put('/api/admin/orders/:id', requireAdmin, (req, res) => {
+  const { status, assigned_staff } = req.body || {};
+  const allowed = ['Pending', 'Packed', 'Out for Delivery', 'Delivered', 'Cancelled'];
+  const nextStatus = allowed.includes(status) ? status : null;
+  const staffVal = assigned_staff !== undefined ? String(assigned_staff).trim() : null;
+
+  db.run(
+    `UPDATE orders
+     SET status = COALESCE(?, status),
+         assigned_staff = COALESCE(?, assigned_staff)
+     WHERE id = ?`,
+    [nextStatus, staffVal, Number(req.params.id)],
+    function (err) {
+      if (err) return res.status(500).json({ error: 'Failed to update order' });
+      if (this.changes === 0) return res.status(404).json({ error: 'Order not found' });
+      res.json({ updated: true });
+    }
+  );
+});
+
+// ========================
+// ADMIN: CUSTOMERS DIRECTORY
+// ========================
+app.get('/api/admin/customers', requireAdmin, (req, res) => {
+  db.all('SELECT id, name, phone, created_at FROM users ORDER BY created_at DESC', [], (err, users) => {
+    if (err) return res.status(500).json({ error: 'Failed to load users' });
+    db.all('SELECT * FROM orders ORDER BY created_at DESC', [], (oErr, orders) => {
+      if (oErr) return res.status(500).json({ error: 'Failed to load orders' });
+
+      const map = new Map();
+      users.forEach((u) => {
+        const key = String(u.phone).replace(/\D/g, '').slice(-10) || u.phone;
+        map.set(key, {
+          name: u.name,
+          phone: u.phone,
+          address: '',
+          orderCount: 0,
+          totalSpent: 0,
+          lastOrderAt: null,
+          registered: true
+        });
+      });
+
+      orders.forEach((o) => {
+        const key = String(o.phone).replace(/\D/g, '').slice(-10) || o.phone;
+        if (!map.has(key)) {
+          map.set(key, {
+            name: o.customer_name,
+            phone: o.phone,
+            address: o.address || '',
+            orderCount: 0,
+            totalSpent: 0,
+            lastOrderAt: null,
+            registered: false
+          });
+        }
+        const entry = map.get(key);
+        if (!entry.address && o.address) entry.address = o.address;
+        if (o.status !== 'Cancelled') {
+          entry.orderCount += 1;
+          entry.totalSpent += Number(o.total_amount || 0);
+        }
+        if (!entry.lastOrderAt || o.created_at > entry.lastOrderAt) {
+          entry.lastOrderAt = o.created_at;
+        }
+      });
+
+      res.json(Array.from(map.values()).sort((a, b) => b.totalSpent - a.totalSpent));
+    });
+  });
+});
+
+// ========================
+// ADMIN: STAFF MANAGEMENT
+// ========================
+app.get('/api/admin/staff', requireAdmin, (req, res) => {
+  db.all('SELECT * FROM staff ORDER BY id DESC', [], (err, rows) => {
+    if (err) return res.status(500).json({ error: 'Failed to load staff' });
+    res.json(rows);
+  });
+});
+
+app.post('/api/admin/staff', requireAdmin, (req, res) => {
+  const { name, role, phone, salary, status } = req.body || {};
+  if (!name || !role) {
+    return res.status(400).json({ error: 'Name and role are required.' });
+  }
+  db.run(
+    `INSERT INTO staff (name, role, phone, salary, status) VALUES (?, ?, ?, ?, ?)`,
+    [
+      String(name).trim(),
+      String(role).trim(),
+      String(phone || '').trim(),
+      Number(salary || 0),
+      status === 'Inactive' ? 'Inactive' : 'Active'
+    ],
+    function (err) {
+      if (err) return res.status(500).json({ error: 'Failed to add staff member' });
+      res.status(201).json({ id: this.lastID });
+    }
+  );
+});
+
+app.put('/api/admin/staff/:id', requireAdmin, (req, res) => {
+  const { status, salary } = req.body || {};
+  db.run(
+    `UPDATE staff SET status = COALESCE(?, status), salary = COALESCE(?, salary) WHERE id = ?`,
+    [status || null, salary !== undefined ? Number(salary) : null, Number(req.params.id)],
+    function (err) {
+      if (err) return res.status(500).json({ error: 'Failed to update staff' });
+      res.json({ updated: true });
+    }
+  );
+});
+
+app.delete('/api/admin/staff/:id', requireAdmin, (req, res) => {
+  db.run('DELETE FROM staff WHERE id = ?', [Number(req.params.id)], function (err) {
+    if (err) return res.status(500).json({ error: 'Failed to delete staff' });
+    res.json({ deleted: true });
+  });
+});
+
+// ========================
+// ADMIN: EXPENSES & P&L
+// ========================
+app.get('/api/admin/expenses', requireAdmin, (req, res) => {
+  db.all('SELECT * FROM expenses ORDER BY expense_date DESC, id DESC', [], (err, rows) => {
+    if (err) return res.status(500).json({ error: 'Failed to load expenses' });
+    res.json(rows);
+  });
+});
+
+app.post('/api/admin/expenses', requireAdmin, (req, res) => {
+  const { title, category, amount, expense_date, notes } = req.body || {};
+  if (!title || amount === undefined) {
+    return res.status(400).json({ error: 'Title and amount are required.' });
+  }
+  const dateStr = expense_date || new Date().toISOString().slice(0, 10);
+  db.run(
+    `INSERT INTO expenses (title, category, amount, expense_date, notes) VALUES (?, ?, ?, ?, ?)`,
+    [
+      String(title).trim(),
+      String(category || 'General').trim(),
+      Number(amount),
+      dateStr,
+      String(notes || '').trim()
+    ],
+    function (err) {
+      if (err) return res.status(500).json({ error: 'Failed to save expense' });
+      res.status(201).json({ id: this.lastID });
+    }
+  );
+});
+
+app.delete('/api/admin/expenses/:id', requireAdmin, (req, res) => {
+  db.run('DELETE FROM expenses WHERE id = ?', [Number(req.params.id)], function (err) {
+    if (err) return res.status(500).json({ error: 'Failed to delete expense' });
+    res.json({ deleted: true });
   });
 });
 
