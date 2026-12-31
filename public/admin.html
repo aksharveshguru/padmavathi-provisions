@@ -7,30 +7,48 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <style>
-    .admin-wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px; }
-    .panel { background: var(--surface); border: 1px solid var(--line); padding: 20px; margin-bottom: 24px; }
+    .admin-wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 60px; }
+    .panel { background: var(--surface); border: 1px solid var(--line); padding: 20px; margin-bottom: 20px; }
     .panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
     .panel h2 { font-family: 'Instrument Serif', serif; font-size: 28px; font-weight: 400; margin: 0; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
-    .form-grid input, .form-grid select, .admin-search {
-      padding: 9px 10px; border: 1px solid var(--line); font-size: 13px; background: var(--bg); color: var(--ink);
+    .admin-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+    .admin-tab {
+      padding: 8px 14px; border: 1px solid var(--line); background: var(--surface);
+      color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .admin-tab.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--line); padding: 16px 18px; }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi-val { font-family: 'Instrument Serif', serif; font-size: 32px; color: var(--ink); margin-top: 4px; }
+    .kpi-val.profit { color: #1B5E3A; }
+    .kpi-val.loss { color: #9b2c2c; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .form-grid input, .form-grid select, .admin-search, .status-select {
+      padding: 8px 10px; border: 1px solid var(--line); font-size: 13px; background: var(--bg); color: var(--ink);
     }
     .admin-search { min-width: 220px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
     th { font-size: 11px; text-transform: uppercase; color: var(--muted); }
-    .thumb-preview { width: 38px; height: 38px; object-fit: cover; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); display: block; }
+    .thumb-preview { width: 40px; height: 40px; object-fit: contain; border: 1px solid var(--line); border-radius: 3px; background: #fff; padding: 2px; display: block; }
     .inline-input { padding: 5px 7px; border: 1px solid var(--line); background: var(--bg); font-size: 12px; color: var(--ink); }
     .inline-price { width: 70px; }
-    .inline-img { width: 150px; }
+    .inline-img { width: 140px; }
     .btn-sm { padding: 5px 10px; font-size: 12px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; color: var(--ink); }
     .btn-sm:hover { border-color: var(--accent); }
     .btn-sm.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
     .btn-sm.danger { color: #9b2c2c; border-color: #e6c6c6; }
     .wa-link { display: inline-block; margin-top: 4px; font-size: 11px; color: #1B3B2B; text-decoration: underline; }
-    .badge-stock { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); }
-    .badge-stock.in { background: #E3EFE8; color: #1B3B2B; border-color: #C7DDD0; }
-    .badge-stock.out { background: #F9E5E5; color: #9b2c2c; border-color: #e6c6c6; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+    .badge.in, .badge.Active, .badge.Delivered { background: #E3EFE8; color: #1B3B2B; border-color: #C7DDD0; }
+    .badge.out, .badge.Inactive, .badge.Cancelled { background: #F9E5E5; color: #9b2c2c; border-color: #e6c6c6; }
+    .badge.Pending { background: #FFF4E0; color: #8A5A00; border-color: #F0D9A8; }
+    .badge.Packed, .badge.Out { background: #E6F0F8; color: #1B4B72; border-color: #C6DCEF; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .pnl-table td:last-child, .pnl-table th:last-child { text-align: right; }
   </style>
 </head>
 <body>
@@ -43,87 +61,243 @@
           <span class="brand-sub">Padmavathi Provisions</span>
         </div>
       </a>
-      <a href="/" class="nav-link">&larr; Back to Store</a>
+      <div class="header-actions">
+        <button type="button" class="btn-sm" id="globalRefreshBtn" hidden>Refresh Data</button>
+        <a href="/" class="scan-btn" style="text-decoration:none;">&larr; Back to Store</a>
+      </div>
     </div>
   </header>
 
   <main class="admin-wrap">
+    <!-- Login -->
     <div class="panel" id="loginPanel">
       <h2 style="margin-bottom:14px;">Sign In</h2>
-      <form id="loginForm" style="display:flex;gap:10px;max-width:360px;">
+      <form id="loginForm" style="display:flex;gap:10px;max-width:380px;">
         <input type="password" id="adminPass" placeholder="Enter ADMIN_PASSWORD from .env" required style="flex:1;padding:10px;border:1px solid var(--line);" />
         <button type="submit" class="primary-btn">Unlock</button>
       </form>
       <p id="loginError" style="color:#9b2c2c;font-size:12px;margin-top:8px;"></p>
     </div>
 
+    <!-- Dashboard -->
     <div id="dashboard" hidden>
-      <div class="panel">
-        <h2 style="margin-bottom:14px;">Add Product</h2>
-        <form id="addProductForm" class="form-grid">
-          <select id="newCat" required>
-            <option value="Fresh Produce">Fresh Produce</option>
-            <option value="Dry Fruits & Spices">Dry Fruits &amp; Spices</option>
-            <option value="Bakery & Snacks">Bakery &amp; Snacks</option>
-            <option value="Dairy & Beverages">Dairy &amp; Beverages</option>
-            <option value="Pantry Staples">Pantry Staples</option>
-            <option value="Personal Care">Personal Care</option>
-            <option value="Household Essentials">Household Essentials</option>
-            <option value="Health & Wellness">Health &amp; Wellness</option>
+      <div class="admin-tabs" id="adminTabs">
+        <button type="button" class="admin-tab active" data-tab="overview">Overview &amp; P&amp;L</button>
+        <button type="button" class="admin-tab" data-tab="orders">Orders &amp; Delivery (<span id="tabOrdCount">0</span>)</button>
+        <button type="button" class="admin-tab" data-tab="customers">Customers (<span id="tabCustCount">0</span>)</button>
+        <button type="button" class="admin-tab" data-tab="inventory">Inventory &amp; Cost (<span id="tabInvCount">0</span>)</button>
+        <button type="button" class="admin-tab" data-tab="staff">Staff &amp; Expenses</button>
+      </div>
+
+      <!-- TAB 1: OVERVIEW & P&L -->
+      <section class="tab-pane active" id="pane-overview">
+        <div class="panel-head" style="margin-bottom:14px;">
+          <h2 style="font-family:'Instrument Serif',serif;font-size:28px;font-weight:400;">Business Summary</h2>
+          <select id="pnlRange" class="status-select">
+            <option value="today">Today</option>
+            <option value="week">Last 7 Days</option>
+            <option value="month" selected>Last 30 Days</option>
+            <option value="all">All Time</option>
           </select>
-          <input type="text" id="newName" placeholder="Product name" required />
-          <input type="text" id="newUnit" placeholder="Unit (e.g., 500g)" required />
-          <input type="number" id="newPrice" placeholder="Price (₹)" min="1" required />
-          <input type="text" id="newDesc" placeholder="Short description" />
-          <input type="url" id="newImageUrl" placeholder="Image URL (optional)" />
-          <button type="submit" class="primary-btn">Add Item</button>
-        </form>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Inventory (<span id="invCount">0</span>)</h2>
-          <input type="search" id="invSearch" class="admin-search" placeholder="Search products or categories..." />
         </div>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>Img</th>
-                <th>Category</th>
-                <th>Name</th>
-                <th>Unit</th>
-                <th>Price (₹)</th>
-                <th>Image URL</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="inventoryBody"></tbody>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Gross Sales</div>
+            <div class="kpi-val" id="kpiSales">₹0</div>
+            <div class="kpi-sub" id="kpiOrderCount">0 orders (excl. cancelled)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Est. Cost (COGS)</div>
+            <div class="kpi-val" id="kpiCogs">₹0</div>
+            <div class="kpi-sub">Based on item cost prices</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Shop Expenses</div>
+            <div class="kpi-val" id="kpiExpenses">₹0</div>
+            <div class="kpi-sub" id="kpiExpCount">0 entries logged</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Net Profit / Loss</div>
+            <div class="kpi-val profit" id="kpiNetProfit">₹0</div>
+            <div class="kpi-sub" id="kpiMargin">0% margin</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Pending Deliveries</div>
+            <div class="kpi-val" id="kpiPending">0</div>
+            <div class="kpi-sub" id="kpiOutOfStock">0 items out of stock</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2 style="margin-bottom:10px;">Profit &amp; Loss Breakdown</h2>
+          <table class="pnl-table">
+            <thead><tr><th>Line Item</th><th>Amount (₹)</th></tr></thead>
+            <tbody id="pnlBody"></tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Incoming Orders (<span id="ordCount">0</span>)</h2>
-          <button type="button" class="btn-sm" id="refreshBtn">Refresh Orders</button>
+      <!-- TAB 2: ORDERS & DELIVERY -->
+      <section class="tab-pane" id="pane-orders">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Orders &amp; Delivery Queue</h2>
+            <select id="ordStatusFilter" class="status-select">
+              <option value="All">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Packed">Packed</option>
+              <option value="Out for Delivery">Out for Delivery</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID / Date</th>
+                  <th>Customer</th>
+                  <th>Type &amp; Address</th>
+                  <th>Items to Pack</th>
+                  <th>Total</th>
+                  <th>Status &amp; Delivery Staff</th>
+                </tr>
+              </thead>
+              <tbody id="ordersBody"></tbody>
+            </table>
+          </div>
         </div>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr><th>ID</th><th>Customer</th><th>Type</th><th>Items</th><th>Total</th></tr>
-            </thead>
-            <tbody id="ordersBody"></tbody>
-          </table>
+      </section>
+
+      <!-- TAB 3: CUSTOMERS -->
+      <section class="tab-pane" id="pane-customers">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Customers Directory</h2>
+            <input type="search" id="custSearch" class="admin-search" placeholder="Search name or phone..." />
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Phone</th><th>Address</th><th>Orders</th><th>Total Spend</th><th>Account</th></tr>
+              </thead>
+              <tbody id="customersBody"></tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <!-- TAB 4: INVENTORY & COST -->
+      <section class="tab-pane" id="pane-inventory">
+        <div class="panel">
+          <h2 style="margin-bottom:14px;">Add Product</h2>
+          <form id="addProductForm" class="form-grid">
+            <select id="newCat" required>
+              <option value="Fresh Produce">Fresh Produce</option>
+              <option value="Dry Fruits & Spices">Dry Fruits &amp; Spices</option>
+              <option value="Bakery & Snacks">Bakery &amp; Snacks</option>
+              <option value="Dairy & Beverages">Dairy &amp; Beverages</option>
+              <option value="Pantry Staples">Pantry Staples</option>
+              <option value="Personal Care">Personal Care</option>
+              <option value="Household Essentials">Household Essentials</option>
+              <option value="Health & Wellness">Health &amp; Wellness</option>
+            </select>
+            <input type="text" id="newName" placeholder="Product name" required />
+            <input type="text" id="newUnit" placeholder="Unit (e.g., 500g)" required />
+            <input type="number" id="newPrice" placeholder="Sell Price (₹)" min="1" step="0.01" required />
+            <input type="number" id="newCostPrice" placeholder="Cost Price (₹)" min="0" step="0.01" />
+            <input type="text" id="newDesc" placeholder="Short description" />
+            <input type="url" id="newImageUrl" placeholder="Image URL (optional)" />
+            <button type="submit" class="primary-btn">Add Item</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Inventory (<span id="invCount">0</span>)</h2>
+            <input type="search" id="invSearch" class="admin-search" placeholder="Search products or categories..." />
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Img</th>
+                  <th>Category</th>
+                  <th>Name</th>
+                  <th>Sell (₹)</th>
+                  <th>Cost (₹)</th>
+                  <th>Image URL</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: STAFF & EXPENSES -->
+      <section class="tab-pane" id="pane-staff">
+        <div class="panel">
+          <h2 style="margin-bottom:14px;">Add Staff Member</h2>
+          <form id="addStaffForm" class="form-grid" style="margin-bottom:18px;">
+            <input type="text" id="staffName" placeholder="Full Name" required />
+            <select id="staffRole">
+              <option value="Delivery">Delivery</option>
+              <option value="Packer">Packer</option>
+              <option value="Cashier">Cashier</option>
+              <option value="Manager">Manager</option>
+            </select>
+            <input type="tel" id="staffPhone" placeholder="Phone number" />
+            <input type="number" id="staffSalary" placeholder="Monthly Salary (₹)" min="0" />
+            <button type="submit" class="primary-btn">Add Staff</button>
+          </form>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>Salary</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="staffBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2 style="margin-bottom:14px;">Log Daily Shop Expense</h2>
+          <form id="addExpenseForm" class="form-grid" style="margin-bottom:18px;">
+            <input type="text" id="expTitle" placeholder="Expense (e.g., Carry bags, Fuel)" required />
+            <select id="expCat">
+              <option value="Rent & Bills">Rent &amp; Bills</option>
+              <option value="Delivery & Fuel">Delivery &amp; Fuel</option>
+              <option value="Packaging">Packaging</option>
+              <option value="Staff Salary">Staff Salary</option>
+              <option value="Supplier Stock">Supplier Stock</option>
+              <option value="General">General</option>
+            </select>
+            <input type="number" id="expAmount" placeholder="Amount (₹)" min="1" step="0.01" required />
+            <input type="date" id="expDate" required />
+            <button type="submit" class="primary-btn">Log Expense</button>
+          </form>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Amount</th><th>Action</th></tr></thead>
+              <tbody id="expensesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </div>
   </main>
 
   <script>
     let adminPassword = '';
     let allProducts = [];
+    let allOrders = [];
+    let allCustomers = [];
+    let allStaff = [];
+    let allExpenses = [];
+
+    document.getElementById('expDate').value = new Date().toISOString().slice(0, 10);
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -132,101 +306,216 @@
       if (ok) {
         document.getElementById('loginPanel').hidden = true;
         document.getElementById('dashboard').hidden = false;
+        document.getElementById('globalRefreshBtn').hidden = false;
       } else {
         document.getElementById('loginError').textContent = 'Invalid password. Check ADMIN_PASSWORD in .env.';
       }
     });
 
-    document.getElementById('refreshBtn').addEventListener('click', loadDashboard);
+    document.getElementById('globalRefreshBtn').addEventListener('click', loadDashboard);
+    document.getElementById('pnlRange').addEventListener('change', renderOverview);
+    document.getElementById('ordStatusFilter').addEventListener('change', renderOrders);
+    document.getElementById('custSearch').addEventListener('input', renderCustomers);
     document.getElementById('invSearch').addEventListener('input', renderInventory);
 
+    document.getElementById('adminTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.admin-tab');
+      if (!btn) return;
+      document.querySelectorAll('.admin-tab').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+      document.getElementById(`pane-${btn.dataset.tab}`).classList.add('active');
+    });
+
+    function authHeaders() {
+      return { 'Content-Type': 'application/json', 'x-admin-password': adminPassword };
+    }
+
     async function loadDashboard() {
-      const [prodRes, ordRes] = await Promise.all([
+      const hdr = { 'x-admin-password': adminPassword };
+      const [prodRes, ordRes, custRes, staffRes, expRes] = await Promise.all([
         fetch('/api/products'),
-        fetch('/api/admin/orders', { headers: { 'x-admin-password': adminPassword } })
+        fetch('/api/admin/orders', { headers: hdr }),
+        fetch('/api/admin/customers', { headers: hdr }),
+        fetch('/api/admin/staff', { headers: hdr }),
+        fetch('/api/admin/expenses', { headers: hdr })
       ]);
       if (ordRes.status === 401) return false;
 
       allProducts = await prodRes.json();
-      const orders = await ordRes.json();
+      allOrders = await ordRes.json();
+      allCustomers = await custRes.json();
+      allStaff = await staffRes.json();
+      allExpenses = await expRes.json();
 
+      document.getElementById('tabOrdCount').textContent = allOrders.length;
+      document.getElementById('tabCustCount').textContent = allCustomers.length;
+      document.getElementById('tabInvCount').textContent = allProducts.length;
+
+      renderOverview();
+      renderOrders();
+      renderCustomers();
       renderInventory();
-      renderOrders(orders);
+      renderStaff();
+      renderExpenses();
       return true;
+    }
+
+    function inRange(dateStr, range) {
+      if (range === 'all') return true;
+      const d = new Date(dateStr);
+      if (Number.isNaN(d.getTime())) return true;
+      const now = new Date();
+      const diffMs = now - d;
+      if (range === 'today') return d.toDateString() === now.toDateString();
+      if (range === 'week') return diffMs <= 7 * 86400000;
+      if (range === 'month') return diffMs <= 30 * 86400000;
+      return true;
+    }
+
+    function renderOverview() {
+      const range = document.getElementById('pnlRange').value;
+      const costById = new Map(allProducts.map((p) => [p.id, Number(p.cost_price || p.price * 0.82)]));
+
+      const validOrders = allOrders.filter((o) => o.status !== 'Cancelled' && inRange(o.created_at, range));
+      const sales = validOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+      const cogs = validOrders.reduce((s, o) => {
+        const ordCost = (o.items || []).reduce((cs, i) => {
+          const unitCost = costById.get(Number(i.id)) ?? Number(i.price) * 0.82;
+          return cs + unitCost * Number(i.qty || 1);
+        }, 0);
+        return s + ordCost;
+      }, 0);
+
+      const rangeExpenses = allExpenses.filter((e) => inRange(e.expense_date, range));
+      const expTotal = rangeExpenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const grossProfit = sales - cogs;
+      const netProfit = grossProfit - expTotal;
+      const margin = sales > 0 ? Math.round((netProfit / sales) * 100) : 0;
+
+      const pendingCount = allOrders.filter((o) => o.status === 'Pending' || o.status === 'Packed' || o.status === 'Out for Delivery').length;
+      const oosCount = allProducts.filter((p) => !p.in_stock).length;
+
+      document.getElementById('kpiSales').textContent = `₹${Math.round(sales)}`;
+      document.getElementById('kpiOrderCount').textContent = `${validOrders.length} valid orders`;
+      document.getElementById('kpiCogs').textContent = `₹${Math.round(cogs)}`;
+      document.getElementById('kpiExpenses').textContent = `₹${Math.round(expTotal)}`;
+      document.getElementById('kpiExpCount').textContent = `${rangeExpenses.length} entries logged`;
+      const netEl = document.getElementById('kpiNetProfit');
+      netEl.textContent = `${netProfit < 0 ? '-' : ''}₹${Math.abs(Math.round(netProfit))}`;
+      netEl.className = `kpi-val ${netProfit >= 0 ? 'profit' : 'loss'}`;
+      document.getElementById('kpiMargin').textContent = `${margin}% net margin`;
+      document.getElementById('kpiPending').textContent = pendingCount;
+      document.getElementById('kpiOutOfStock').textContent = `${oosCount} items out of stock`;
+
+      document.getElementById('pnlBody').innerHTML = `
+        <tr><td>Gross Revenue (Sales)</td><td><strong>₹${Math.round(sales)}</strong></td></tr>
+        <tr><td>Less: Estimated Cost of Goods (COGS)</td><td>−₹${Math.round(cogs)}</td></tr>
+        <tr><td><strong>Gross Profit</strong></td><td><strong>₹${Math.round(grossProfit)}</strong></td></tr>
+        <tr><td>Less: Logged Shop Expenses</td><td>−₹${Math.round(expTotal)}</td></tr>
+        <tr style="background:var(--bg);"><td><strong>Net Profit / (Loss)</strong></td><td><strong style="color:${netProfit >= 0 ? '#1B5E3A' : '#9b2c2c'};">${netProfit < 0 ? '-' : ''}₹${Math.abs(Math.round(netProfit))}</strong></td></tr>
+      `;
+    }
+
+    function renderOrders() {
+      const statusFilter = document.getElementById('ordStatusFilter').value;
+      const filtered = allOrders.filter((o) => statusFilter === 'All' || o.status === statusFilter);
+      const staffOptions = [''].concat(allStaff.filter((s) => s.status === 'Active').map((s) => s.name));
+
+      document.getElementById('ordersBody').innerHTML = filtered.length === 0
+        ? '<tr><td colspan="6" style="color:#5A625E;">No orders found for this filter.</td></tr>'
+        : filtered.map((o) => {
+          const cleanPhone = String(o.phone || '').replace(/\D/g, '');
+          const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+          const waMsg = encodeURIComponent(`Hi ${o.customer_name}, your Padmavathi Provisions Order #${o.id} (₹${o.total_amount}) status is: *${o.status}*.`);
+          const dt = o.created_at ? new Date(o.created_at).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
+          const statusClass = o.status === 'Out for Delivery' ? 'Out' : o.status;
+          const statuses = ['Pending', 'Packed', 'Out for Delivery', 'Delivered', 'Cancelled'];
+          return `
+            <tr>
+              <td><strong>#${o.id}</strong><br><small style="color:#5A625E;">${dt}</small></td>
+              <td>
+                ${o.customer_name}<br><small>${o.phone}</small><br>
+                <a class="wa-link" href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" rel="noopener">WhatsApp Customer &rarr;</a>
+              </td>
+              <td>${o.fulfillment_type}${o.address ? `<br><small style="color:#5A625E;">${o.address}</small>` : ''}</td>
+              <td>${(o.items || []).map((i) => `${i.name} × ${i.qty}`).join(', ')}</td>
+              <td><strong>₹${o.total_amount}</strong></td>
+              <td>
+                <div style="display:flex;flex-direction:column;gap:6px;min-width:140px;">
+                  <span class="badge ${statusClass}" style="width:fit-content;">${o.status}</span>
+                  <select class="status-select" onchange="updateOrder(${o.id}, this.value, undefined)">
+                    ${statuses.map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                  </select>
+                  <select class="status-select" onchange="updateOrder(${o.id}, undefined, this.value)">
+                    <option value="">Assign staff...</option>
+                    ${staffOptions.filter(Boolean).map((name) => `<option value="${name}" ${o.assigned_staff === name ? 'selected' : ''}>${name}</option>`).join('')}
+                  </select>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+    }
+
+    window.updateOrder = async (id, status, assigned_staff) => {
+      await fetch(`/api/admin/orders/${id}`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ status, assigned_staff })
+      });
+      loadDashboard();
+    };
+
+    function renderCustomers() {
+      const q = document.getElementById('custSearch').value.trim().toLowerCase();
+      const filtered = allCustomers.filter((c) => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q));
+      document.getElementById('customersBody').innerHTML = filtered.length === 0
+        ? '<tr><td colspan="6" style="color:#5A625E;">No customers yet.</td></tr>'
+        : filtered.map((c) => `
+          <tr>
+            <td><strong>${c.name}</strong></td>
+            <td>${c.phone}</td>
+            <td>${c.address || '—'}</td>
+            <td>${c.orderCount}</td>
+            <td><strong>₹${Math.round(c.totalSpent)}</strong></td>
+            <td><span class="badge ${c.registered ? 'in' : 'Pending'}">${c.registered ? 'Registered' : 'Guest'}</span></td>
+          </tr>
+        `).join('');
     }
 
     function renderInventory() {
       const q = document.getElementById('invSearch').value.trim().toLowerCase();
-      const filtered = allProducts.filter((p) => {
-        if (!q) return true;
-        return p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q);
-      });
-
+      const filtered = allProducts.filter((p) => !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q));
       document.getElementById('invCount').textContent = filtered.length;
       document.getElementById('inventoryBody').innerHTML = filtered.map((p) => `
         <tr>
-          <td>
-            ${p.image_url
-              ? `<img src="${p.image_url}" alt="${p.name}" class="thumb-preview" onerror="this.style.visibility='hidden'" />`
-              : `<div class="thumb-preview" style="display:grid;place-items:center;font-size:10px;color:#5A625E;">—</div>`}
-          </td>
+          <td>${p.image_url ? `<img src="${p.image_url}" class="thumb-preview" onerror="this.style.visibility='hidden'" />` : `<div class="thumb-preview" style="display:grid;place-items:center;font-size:10px;color:#5A625E;">—</div>`}</td>
           <td>${p.category}</td>
-          <td><strong>${p.name}</strong></td>
-          <td>${p.unit}</td>
-          <td>
-            <input type="number" class="inline-input inline-price" id="price-${p.id}" value="${p.price}" min="1" />
-          </td>
-          <td>
-            <input type="url" class="inline-input inline-img" id="img-${p.id}" value="${p.image_url || ''}" placeholder="https://..." />
-          </td>
-          <td>
-            <span class="badge-stock ${p.in_stock ? 'in' : 'out'}">${p.in_stock ? 'In Stock' : 'Out'}</span>
-          </td>
+          <td><strong>${p.name}</strong><br><small style="color:#5A625E;">${p.unit}</small></td>
+          <td><input type="number" class="inline-input inline-price" id="price-${p.id}" value="${p.price}" min="1" step="0.01" /></td>
+          <td><input type="number" class="inline-input inline-price" id="cost-${p.id}" value="${p.cost_price || Math.round(p.price * 0.82)}" min="0" step="0.01" /></td>
+          <td><input type="url" class="inline-input inline-img" id="img-${p.id}" value="${p.image_url || ''}" placeholder="/images/..." /></td>
+          <td><span class="badge ${p.in_stock ? 'in' : 'out'}">${p.in_stock ? 'In Stock' : 'Out'}</span></td>
           <td style="white-space:nowrap;">
             <button class="btn-sm primary" onclick="saveProduct(${p.id}, ${p.in_stock ? 1 : 0})">Save</button>
-            <button class="btn-sm" onclick="toggleStock(${p.id}, ${p.in_stock ? 0 : 1})">
-              ${p.in_stock ? 'Mark Out' : 'Mark In'}
-            </button>
+            <button class="btn-sm" onclick="toggleStock(${p.id}, ${p.in_stock ? 0 : 1})">${p.in_stock ? 'Mark Out' : 'Mark In'}</button>
             <button class="btn-sm danger" onclick="deleteProduct(${p.id})">Delete</button>
           </td>
         </tr>
       `).join('');
     }
 
-    function renderOrders(orders) {
-      document.getElementById('ordCount').textContent = orders.length;
-      document.getElementById('ordersBody').innerHTML = orders.length === 0
-        ? '<tr><td colspan="5" style="color:#5A625E;">No orders yet.</td></tr>'
-        : orders.map((o) => {
-          const cleanPhone = String(o.phone || '').replace(/\D/g, '');
-          const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
-          const waMsg = encodeURIComponent(`Hi ${o.customer_name}, regarding your Padmavathi Provisions Order #${o.id} (₹${o.total_amount}).`);
-          return `
-            <tr>
-              <td><strong>#${o.id}</strong></td>
-              <td>
-                ${o.customer_name}<br>
-                <small>${o.phone}</small><br>
-                <a class="wa-link" href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" rel="noopener">WhatsApp Customer &rarr;</a>
-              </td>
-              <td>${o.fulfillment_type}${o.address ? `<br><small style="color:#5A625E;">${o.address}</small>` : ''}</td>
-              <td>${o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</td>
-              <td><strong>₹${o.total_amount}</strong></td>
-            </tr>
-          `;
-        }).join('');
-    }
-
     document.getElementById('addProductForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       await fetch('/api/admin/products', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+        headers: authHeaders(),
         body: JSON.stringify({
           category: document.getElementById('newCat').value,
           name: document.getElementById('newName').value,
           unit: document.getElementById('newUnit').value,
           price: Number(document.getElementById('newPrice').value),
+          cost_price: document.getElementById('newCostPrice').value,
           description: document.getElementById('newDesc').value,
           image_url: document.getElementById('newImageUrl').value.trim()
         })
@@ -236,33 +525,106 @@
     });
 
     window.saveProduct = async (id, in_stock) => {
-      const price = Number(document.getElementById(`price-${id}`).value);
-      const image_url = document.getElementById(`img-${id}`).value.trim();
       await fetch(`/api/admin/products/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
-        body: JSON.stringify({ price, in_stock, image_url })
+        headers: authHeaders(),
+        body: JSON.stringify({
+          price: Number(document.getElementById(`price-${id}`).value),
+          cost_price: Number(document.getElementById(`cost-${id}`).value),
+          in_stock,
+          image_url: document.getElementById(`img-${id}`).value.trim()
+        })
       });
       loadDashboard();
     };
 
-    window.toggleStock = async (id, in_stock) => {
-      const price = Number(document.getElementById(`price-${id}`).value);
-      const image_url = document.getElementById(`img-${id}`).value.trim();
-      await fetch(`/api/admin/products/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
-        body: JSON.stringify({ price, in_stock, image_url })
-      });
-      loadDashboard();
-    };
+    window.toggleStock = async (id, in_stock) => window.saveProduct(id, in_stock);
 
     window.deleteProduct = async (id) => {
       if (!confirm('Delete this product?')) return;
-      await fetch(`/api/admin/products/${id}`, {
-        method: 'DELETE',
-        headers: { 'x-admin-password': adminPassword }
+      await fetch(`/api/admin/products/${id}`, { method: 'DELETE', headers: { 'x-admin-password': adminPassword } });
+      loadDashboard();
+    };
+
+    function renderStaff() {
+      document.getElementById('staffBody').innerHTML = allStaff.length === 0
+        ? '<tr><td colspan="6" style="color:#5A625E;">No staff added yet.</td></tr>'
+        : allStaff.map((s) => `
+          <tr>
+            <td><strong>${s.name}</strong></td>
+            <td>${s.role}</td>
+            <td>${s.phone || '—'}</td>
+            <td>₹${s.salary}</td>
+            <td><span class="badge ${s.status}">${s.status}</span></td>
+            <td>
+              <button class="btn-sm" onclick="toggleStaff(${s.id}, '${s.status === 'Active' ? 'Inactive' : 'Active'}')">${s.status === 'Active' ? 'Pause' : 'Activate'}</button>
+              <button class="btn-sm danger" onclick="deleteStaff(${s.id})">Remove</button>
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    document.getElementById('addStaffForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await fetch('/api/admin/staff', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          name: document.getElementById('staffName').value,
+          role: document.getElementById('staffRole').value,
+          phone: document.getElementById('staffPhone').value,
+          salary: Number(document.getElementById('staffSalary').value || 0)
+        })
       });
+      e.target.reset();
+      loadDashboard();
+    });
+
+    window.toggleStaff = async (id, status) => {
+      await fetch(`/api/admin/staff/${id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ status }) });
+      loadDashboard();
+    };
+
+    window.deleteStaff = async (id) => {
+      if (!confirm('Remove this staff member?')) return;
+      await fetch(`/api/admin/staff/${id}`, { method: 'DELETE', headers: { 'x-admin-password': adminPassword } });
+      loadDashboard();
+    };
+
+    function renderExpenses() {
+      document.getElementById('expensesBody').innerHTML = allExpenses.length === 0
+        ? '<tr><td colspan="5" style="color:#5A625E;">No expenses logged yet.</td></tr>'
+        : allExpenses.map((e) => `
+          <tr>
+            <td>${e.expense_date}</td>
+            <td><strong>${e.title}</strong></td>
+            <td>${e.category}</td>
+            <td><strong>₹${e.amount}</strong></td>
+            <td><button class="btn-sm danger" onclick="deleteExpense(${e.id})">Delete</button></td>
+          </tr>
+        `).join('');
+    }
+
+    document.getElementById('addExpenseForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await fetch('/api/admin/expenses', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          title: document.getElementById('expTitle').value,
+          category: document.getElementById('expCat').value,
+          amount: Number(document.getElementById('expAmount').value),
+          expense_date: document.getElementById('expDate').value
+        })
+      });
+      e.target.reset();
+      document.getElementById('expDate').value = new Date().toISOString().slice(0, 10);
+      loadDashboard();
+    });
+
+    window.deleteExpense = async (id) => {
+      if (!confirm('Delete this expense?')) return;
+      await fetch(`/api/admin/expenses/${id}`, { method: 'DELETE', headers: { 'x-admin-password': adminPassword } });
       loadDashboard();
     };
   </script>
