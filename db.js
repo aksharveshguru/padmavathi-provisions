@@ -1,4 +1,3 @@
-
 const imageMap = require('./imageMap');
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
@@ -13,25 +12,14 @@ const db = new sqlite3.Database(dbPath, (err) => {
 });
 
 const seedProducts = [
-  // ========================
-  // FRESH PRODUCE
-  // ========================
   ['Fresh Produce', 'Ooty Carrots', '500g', 45, 1, 'Crisp, sweet farm carrots'],
   ['Fresh Produce', 'Nati Tomatoes', '1 kg', 38, 1, 'Tangy local country tomatoes'],
   ['Fresh Produce', 'Palak (Spinach)', '1 bunch', 25, 1, 'Cleaned leafy green spinach'],
   ['Fresh Produce', 'Yelakki Bananas', '500g', 52, 1, 'Sweet small Karnataka bananas'],
-
-  // ========================
-  // DRY FRUITS & SPICES
-  // ========================
   ['Dry Fruits & Spices', 'California Almonds', '250g', 240, 1, 'Premium raw whole badam'],
   ['Dry Fruits & Spices', 'W320 Cashews', '250g', 265, 1, 'Whole crunchy Goan-grade cashews'],
   ['Dry Fruits & Spices', 'Byadagi Chilli Powder', '200g', 135, 1, 'Rich red colour, mild heat'],
   ['Dry Fruits & Spices', 'Green Cardamom', '50g', 180, 1, 'Aromatic bold elaichi pods'],
-
-  // ========================
-  // BAKERY & SNACKS (including Biscuits & Cookies)
-  // ========================
   ['Bakery & Snacks', 'Multigrain Loaf', '400g', 65, 1, 'Freshly baked soft sliced bread'],
   ['Bakery & Snacks', 'Butter Chakli', '200g', 85, 1, 'Crispy homestyle spiral murukku'],
   ['Bakery & Snacks', 'Ragi Biscuits', '250g', 75, 1, 'Baked finger millet tea biscuits'],
@@ -48,18 +36,10 @@ const seedProducts = [
   ['Bakery & Snacks', 'Parle-G Gold Family Pack', '1 kg', 125, 1, 'Parle · Large value family pack'],
   ['Bakery & Snacks', 'Dark Fantasy Choco Fills Big Pack', '300g', 185, 1, 'Sunfeast · Large celebration pack'],
   ['Bakery & Snacks', 'Unibic Celebration Tin', '500g', 275, 1, 'Unibic · Premium assorted cookies gift tin'],
-
-  // ========================
-  // DAIRY & BEVERAGES
-  // ========================
   ['Dairy & Beverages', 'Nandini GoodLife Milk', '1 L', 68, 1, 'Nandini · Toned UHT milk tetrapack'],
   ['Dairy & Beverages', 'Pure Cow Ghee', '500ml', 360, 1, 'Traditional aromatic ghee'],
   ['Dairy & Beverages', 'Chikmagalur Filter Coffee', '250g', 175, 1, '80:20 roasted coffee & chicory'],
   ['Dairy & Beverages', 'Fresh Set Curd', '500g', 36, 1, 'Thick creamy dahi cup'],
-
-  // ========================
-  // PANTRY STAPLES (including Cooking Oils)
-  // ========================
   ['Pantry Staples', 'Sona Masoori Rice', '5 kg', 345, 1, 'Aged raw rice for daily meals'],
   ['Pantry Staples', 'Aashirvaad Shudh Chakki Atta', '5 kg', 245, 1, 'Aashirvaad · 100% whole wheat flour'],
   ['Pantry Staples', 'Tata Sampann Toor Dal', '1 kg', 155, 1, 'Tata Sampann · Unpolished yellow pigeon peas'],
@@ -96,10 +76,6 @@ const seedProducts = [
   ['Pantry Staples', 'Idhayam Gingelly (Sesame) Oil', '1 L', 480, 1, 'Idhayam · Traditional South Indian gingelly'],
   ['Pantry Staples', 'Figaro Extra Virgin Olive Oil', '1 L', 1165, 1, 'Figaro · Large 1L gourmet bottle'],
   ['Pantry Staples', 'Figaro Extra Light Olive Oil', '2 L', 1749, 1, 'Figaro · Large cooking olive oil tin'],
-
-  // ========================
-  // PERSONAL CARE — SOAPS (Full Range)
-  // ========================
   ['Personal Care', 'Mysore Rose Soap', '100g', 25, 1, 'KSDL · Classic rose bathing bar'],
   ['Personal Care', 'Mysore Carbolic Soap', '150g', 30, 1, 'KSDL · Traditional carbolic bar'],
   ['Personal Care', 'Mysore Sandal Herbal Care', '100g', 30, 1, 'KSDL · Sandal & herbal oil soap'],
@@ -181,10 +157,6 @@ const seedProducts = [
   ['Personal Care', 'Mild & Clear Glycerine & Oils', '5 × 100g', 140, 1, 'Mild & Clear · Natural oils pack'],
   ['Personal Care', 'Mild & Clear Glycerine & Mint', '4 × 125g', 145, 1, 'Mild & Clear · Cooling mint pack'],
   ['Personal Care', 'Mild & Clear The Happy Pack', '5 × 125g', 180, 1, 'Mild & Clear · Assorted 5-pack'],
-
-  // ========================
-  // PERSONAL CARE — SHAMPOOS (Full Range)
-  // ========================
   ['Personal Care', 'Dove Daily Shine / Hair Fall', '80 ml', 60, 1, 'Dove · Everyday care shampoo'],
   ['Personal Care', 'Dove Intense Repair', '80 ml', 65, 1, 'Dove · Damage repair shampoo'],
   ['Personal Care', 'Dove Daily Shine / Dandruff Care', '180 ml', 161, 1, 'Dove · Mid-size bottle'],
@@ -228,10 +200,6 @@ const seedProducts = [
   ['Personal Care', 'Bare Anatomy Anti-Hair Fall', '250 ml', 484, 1, 'Bare Anatomy · Peptide formula'],
   ['Personal Care', 'WishCare Multi-Peptide', '250 ml', 499, 1, 'WishCare · Scalp & hair fall care'],
   ['Personal Care', 'Mamaearth Onion Shampoo', '400 ml', 599, 1, 'Mamaearth · Large pump bottle'],
-
-  // ========================
-  // PERSONAL CARE — TOOTHPASTE (Lower to Higher)
-  // ========================
   ['Personal Care', 'Colgate Strong Teeth Mini', '100g', 55, 1, 'Colgate · Everyday cavity protection'],
   ['Personal Care', 'Pepsodent / Close-Up Small', '100g', 60, 1, 'HUL · Daily germ & fresh breath'],
   ['Personal Care', 'Dabur Red / Meswak', '100g', 65, 1, 'Dabur · Ayurvedic dental care'],
@@ -245,10 +213,6 @@ const seedProducts = [
   ['Personal Care', 'Sensodyne Fresh Mint / Rapid Relief', '100g', 215, 1, 'Sensodyne · Sensitivity relief'],
   ['Personal Care', 'Colgate Visible White O2', '100g', 265, 1, 'Colgate · Active oxygen whitening'],
   ['Personal Care', 'Colgate Bulk Value Pack', '800g', 280, 1, 'Colgate · Saver family pack'],
-
-  // ========================
-  // HOUSEHOLD ESSENTIALS — DETERGENTS & DISHWASH (Lower to Higher)
-  // ========================
   ['Household Essentials', 'Rin Detergent Bar', '130g', 10, 1, 'Rin · Everyday fabric bar'],
   ['Household Essentials', 'Nirma Yellow Detergent', '500g', 25, 1, 'Nirma · Economy wash powder'],
   ['Household Essentials', 'Sunlight Bar', '150g', 30, 1, 'Sunlight · Gentle colour-care bar'],
@@ -291,10 +255,6 @@ const seedProducts = [
   ['Household Essentials', 'Surf Excel Matic Top Load Powder', '6 kg', 1177, 1, 'Surf Excel · Jumbo 6kg bag'],
   ['Household Essentials', 'Ariel Matic Front Load Powder', '4 kg', 1237, 1, 'Ariel · Large 4kg pack'],
   ['Household Essentials', 'Surf Excel Matic Front Load Powder', '6 kg', 1297, 1, 'Surf Excel · Jumbo 6kg bag'],
-
-  // ========================
-  // HEALTH & WELLNESS (OTC ADD-ONS)
-  // ========================
   ['Health & Wellness', 'Dettol Antiseptic Liquid', '250ml', 145, 1, 'Dettol · First aid & surface antiseptic'],
   ['Health & Wellness', 'Savlon Antiseptic Liquid', '250ml', 135, 1, 'Savlon · Gentle germ protection liquid'],
   ['Health & Wellness', 'Band-Aid Washproof Strips', '20 pcs', 50, 1, 'Band-Aid · Waterproof adhesive bandages'],
@@ -314,6 +274,7 @@ function initDb() {
         name TEXT NOT NULL,
         unit TEXT NOT NULL,
         price REAL NOT NULL,
+        cost_price REAL NOT NULL DEFAULT 0,
         in_stock INTEGER NOT NULL DEFAULT 1,
         description TEXT DEFAULT '',
         image_url TEXT DEFAULT '',
@@ -321,8 +282,9 @@ function initDb() {
       )
     `);
 
-    // Safe migration if store.db already existed without image_url
+    // Safe migrations for existing store.db
     db.run(`ALTER TABLE products ADD COLUMN image_url TEXT DEFAULT ''`, () => {});
+    db.run(`ALTER TABLE products ADD COLUMN cost_price REAL NOT NULL DEFAULT 0`, () => {});
 
     db.run(`
       CREATE TABLE IF NOT EXISTS orders (
@@ -334,9 +296,12 @@ function initDb() {
         items_json TEXT NOT NULL,
         total_amount REAL NOT NULL,
         status TEXT NOT NULL DEFAULT 'Pending',
+        assigned_staff TEXT DEFAULT '',
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )
     `);
+
+    db.run(`ALTER TABLE orders ADD COLUMN assigned_staff TEXT DEFAULT ''`, () => {});
 
     db.run(`
       CREATE TABLE IF NOT EXISTS users (
@@ -348,17 +313,43 @@ function initDb() {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )
     `);
+
+    db.run(`
+      CREATE TABLE IF NOT EXISTS staff (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        role TEXT NOT NULL,
+        phone TEXT DEFAULT '',
+        salary REAL NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'Active',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    db.run(`
+      CREATE TABLE IF NOT EXISTS expenses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'General',
+        amount REAL NOT NULL,
+        expense_date TEXT NOT NULL,
+        notes TEXT DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     db.run("UPDATE products SET image_url = '' WHERE image_url LIKE '%openfoodfacts.org%'");
     db.get('SELECT COUNT(*) AS count FROM products', (err, row) => {
       if (err) return console.error(err.message);
       if (row.count === 0) {
         const stmt = db.prepare(`
-          INSERT INTO products (category, name, unit, price, in_stock, description, image_url)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO products (category, name, unit, price, cost_price, in_stock, description, image_url)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `);
         seedProducts.forEach((item) => {
           const imgUrl = item[6] || imageMap[item[1]] || '';
-          stmt.run([...item.slice(0, 6), imgUrl]);
+          const estCost = Math.round(item[3] * 0.82 * 100) / 100; // Default 18% margin estimate
+          stmt.run([item[0], item[1], item[2], item[3], estCost, item[4], item[5], imgUrl]);
         });
         stmt.finalize();
         console.log('Seeded ' + seedProducts.length + ' products.');
