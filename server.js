@@ -12,6 +12,27 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'change-this-password';
 const WHATSAPP_NUMBER = process.env.WHATSAPP_NUMBER || '919876543210';
 
 initDb();
+// In-memory cache for /api/products (cleared automatically on admin edits)
+let productsCache = null;
+function clearProductsCache() {
+  productsCache = null;
+}
+
+// Simple built-in IP rate limiter for POST /api/orders (max 5 orders per 10 min)
+const orderRateMap = new Map();
+function limitOrders(req, res, next) {
+  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  const maxReqs = 5;
+  const history = (orderRateMap.get(ip) || []).filter((ts) => now - ts < windowMs);
+  if (history.length >= maxReqs) {
+    return res.status(429).json({ error: 'Too many orders placed recently. Please wait a few minutes and try again.' });
+  }
+  history.push(now);
+  orderRateMap.set(ip, history);
+  next();
+}
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors());
@@ -84,17 +105,22 @@ app.post('/api/auth/login', (req, res) => {
   );
 });
 
-// Public: Get all products
+// Public: Get all products (cached in memory for speed)
 app.get('/api/products', (req, res) => {
   const { category } = req.query;
-  const sql = category && category !== 'All'
-    ? 'SELECT * FROM products WHERE category = ? ORDER BY category, name'
-    : 'SELECT * FROM products ORDER BY category, name';
-  const params = category && category !== 'All' ? [category] : [];
-
-  db.all(sql, params, (err, rows) => {
-    if (err) return res.status(500).json({ error: 'Database error' });
+  const sendFiltered = (rows) => {
+    if (category && category !== 'All') {
+      return res.json(rows.filter((r) => r.category === category));
+    }
     res.json(rows);
+  };
+
+  if (productsCache) return sendFiltered(productsCache);
+
+  db.all('SELECT * FROM products ORDER BY category, name', [], (err, rows) => {
+    if (err) return res.status(500).json({ error: 'Database error' });
+    productsCache = rows;
+    sendFiltered(rows);
   });
 });
 
@@ -129,35 +155,55 @@ app.post('/api/scan-list', (req, res) => {
   });
 });
 
-// Public: Place order
-app.post('/api/orders', (req, res) => {
+// Public: Place order (rate-limited + server-side price verification)
+app.post('/api/orders', limitOrders, (req, res) => {
   const { customer_name, phone, fulfillment_type, address, items } = req.body;
 
   if (!customer_name || !phone || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Name, phone, and at least one item are required.' });
   }
 
-  const totalAmount = items.reduce(
-    (sum, item) => sum + (Number(item.price) * Number(item.qty || 1)),
-    0
-  );
+  db.all('SELECT id, name, price, in_stock FROM products', [], (err, dbProducts) => {
+    if (err) return res.status(500).json({ error: 'Could not verify product prices.' });
 
-  const sql = `
-    INSERT INTO orders (customer_name, phone, fulfillment_type, address, items_json, total_amount)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `;
-  const params = [
-    String(customer_name).trim().slice(0, 100),
-    String(phone).trim().slice(0, 20),
-    fulfillment_type === 'Delivery' ? 'Delivery' : 'Pickup',
-    String(address || '').trim().slice(0, 300),
-    JSON.stringify(items),
-    Math.round(totalAmount * 100) / 100
-  ];
+    const byId = new Map(dbProducts.map((p) => [Number(p.id), p]));
+    const verifiedItems = [];
+    let totalAmount = 0;
 
-  db.run(sql, params, function (err) {
-    if (err) return res.status(500).json({ error: 'Could not save order' });
-    res.status(201).json({ orderId: this.lastID, totalAmount: params[5] });
+    for (const item of items) {
+      const qty = Math.max(1, Math.min(99, parseInt(item.qty, 10) || 1));
+      const real = byId.get(Number(item.id));
+      if (!real) continue;
+      verifiedItems.push({
+        id: real.id,
+        name: real.name,
+        price: Number(real.price),
+        qty
+      });
+      totalAmount += Number(real.price) * qty;
+    }
+
+    if (verifiedItems.length === 0) {
+      return res.status(400).json({ error: 'No valid products found in order.' });
+    }
+
+    const sql = `
+      INSERT INTO orders (customer_name, phone, fulfillment_type, address, items_json, total_amount)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `;
+    const params = [
+      String(customer_name).trim().slice(0, 100),
+      String(phone).trim().slice(0, 20),
+      fulfillment_type === 'Delivery' ? 'Delivery' : 'Pickup',
+      String(address || '').trim().slice(0, 300),
+      JSON.stringify(verifiedItems),
+      Math.round(totalAmount * 100) / 100
+    ];
+
+    db.run(sql, params, function (dbErr) {
+      if (dbErr) return res.status(500).json({ error: 'Could not save order' });
+      res.status(201).json({ orderId: this.lastID, totalAmount: params[5] });
+    });
   });
 });
 
@@ -188,6 +234,7 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
     ],
     function (err) {
       if (err) return res.status(500).json({ error: 'Failed to add product' });
+      clearProductsCache();
       res.status(201).json({ id: this.lastID });
     }
   );
@@ -212,6 +259,7 @@ app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
     function (err) {
       if (err) return res.status(500).json({ error: 'Failed to update product' });
       if (this.changes === 0) return res.status(404).json({ error: 'Product not found' });
+      clearProductsCache();
       res.json({ updated: true });
     }
   );
@@ -220,6 +268,7 @@ app.put('/api/admin/products/:id', requireAdmin, (req, res) => {
 app.delete('/api/admin/products/:id', requireAdmin, (req, res) => {
   db.run('DELETE FROM products WHERE id = ?', [Number(req.params.id)], function (err) {
     if (err) return res.status(500).json({ error: 'Failed to delete product' });
+    clearProductsCache();
     res.json({ deleted: true });
   });
 });
